@@ -2,5 +2,15 @@
   "app": {
     "name": "Bookbinder",
     "tagline": "Spremenite mapo z mp3 datotekami v zvočno knjigo"
+  },
+  "ffmpegCheck": {
+    "button": "Preveri ffmpeg"
+  },
+  "errors": {
+    "ffmpeg_not_found": "ffmpeg ni bil najden. Znova namestite aplikacijo.",
+    "ffmpeg_spawn_failed": "ffmpeg ni bilo mogoče zagnati.",
+    "ffmpeg_failed": "ffmpeg je sporočil napako.",
+    "ffmpeg_no_version": "Različice ffmpeg ni bilo mogoče ugotoviti.",
+    "unknown": "Nekaj je šlo narobe."
   }
 }

@@ -2,5 +2,15 @@
   "app": {
     "name": "Bookbinder",
     "tagline": "Turn a folder of mp3 files into an audiobook"
+  },
+  "ffmpegCheck": {
+    "button": "Check ffmpeg"
+  },
+  "errors": {
+    "ffmpeg_not_found": "ffmpeg was not found. Please reinstall the app.",
+    "ffmpeg_spawn_failed": "ffmpeg could not be started.",
+    "ffmpeg_failed": "ffmpeg reported an error.",
+    "ffmpeg_no_version": "Could not determine the ffmpeg version.",
+    "unknown": "Something went wrong."
   }
 }

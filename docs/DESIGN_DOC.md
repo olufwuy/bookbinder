@@ -202,7 +202,7 @@
   `ffmpeg-aarch64-apple-darwin`, `ffmpeg-x86_64-apple-darwin`, `ffmpeg-x86_64-pc-windows-msvc.exe` (то же самое для ffprobe).
 - Скрипт `scripts/fetch-ffmpeg.(sh|ps1)` скачивает или собирает бинарники. В git они **не коммитятся**.
 - **Лицензия: только LGPL-сборки.** Нельзя использовать `--enable-gpl` и `--enable-nonfree` (то есть никакого `libfdk_aac`).
-  - Windows: LGPL-сборка BtbN (`ffmpeg-master-latest-win64-lgpl`).
+  - Windows: LGPL-сборка BtbN (https://github.com/BtbN/FFmpeg-Builds), релизная ветка n9.1: `ffmpeg-n9.1-latest-win64-lgpl-9.1` (версия совпадает с macOS); хэш архива проверяется по `checksums.sha256` из того же релиза.
   - macOS: минимальная LGPL-сборка из исходников в CI (`--disable-gpl --disable-everything` и включить только нужное: demuxer mp3/concat/ffmetadata/image2, decoder mp3/mjpeg/png/webp, encoder aac/aac_at/mjpeg, muxer mp4/ipod, filter aresample/scale/aformat, protocol file/pipe). Такой бинарник получается маленьким.
 - В README и окне «О программе» указано, что приложение использует FFmpeg под LGPL v2.1, со ссылкой на исходники и параметры сборки.
 

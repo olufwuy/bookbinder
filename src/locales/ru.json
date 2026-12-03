@@ -2,5 +2,15 @@
   "app": {
     "name": "Bookbinder",
     "tagline": "Превратите папку с mp3-файлами в аудиокнигу"
+  },
+  "ffmpegCheck": {
+    "button": "Проверить ffmpeg"
+  },
+  "errors": {
+    "ffmpeg_not_found": "ffmpeg не найден. Переустановите приложение.",
+    "ffmpeg_spawn_failed": "Не удалось запустить ffmpeg.",
+    "ffmpeg_failed": "ffmpeg сообщил об ошибке.",
+    "ffmpeg_no_version": "Не удалось определить версию ffmpeg.",
+    "unknown": "Что-то пошло не так."
   }
 }
