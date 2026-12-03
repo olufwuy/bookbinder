@@ -11,6 +11,10 @@
     "ffmpeg_spawn_failed": "ffmpeg ni bilo mogoče zagnati.",
     "ffmpeg_failed": "ffmpeg je sporočil napako.",
     "ffmpeg_no_version": "Različice ffmpeg ni bilo mogoče ugotoviti.",
+    "folder_not_found": "Mape ni bilo mogoče najti.",
+    "folder_read_failed": "Mape ni bilo mogoče prebrati. Preverite dovoljenja za dostop.",
+    "probe_failed": "Te datoteke ni bilo mogoče prebrati. Odstranite jo iz knjige.",
+    "probe_no_duration": "Dolžine te datoteke ni bilo mogoče ugotoviti. Odstranite jo iz knjige.",
     "unknown": "Nekaj je šlo narobe."
   }
 }

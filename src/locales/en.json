@@ -11,6 +11,10 @@
     "ffmpeg_spawn_failed": "ffmpeg could not be started.",
     "ffmpeg_failed": "ffmpeg reported an error.",
     "ffmpeg_no_version": "Could not determine the ffmpeg version.",
+    "folder_not_found": "This folder could not be found.",
+    "folder_read_failed": "This folder could not be read. Check the access permissions.",
+    "probe_failed": "This file could not be read. Remove it from the book.",
+    "probe_no_duration": "Could not determine the length of this file. Remove it from the book.",
     "unknown": "Something went wrong."
   }
 }

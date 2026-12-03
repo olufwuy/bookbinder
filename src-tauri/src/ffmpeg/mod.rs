@@ -10,7 +10,6 @@ pub fn ffmpeg_command<R: Runtime>(app: &AppHandle<R>) -> Result<Command, AppErro
 }
 
 /// Sidecar-команда ffprobe (имя совпадает с `externalBin`).
-#[allow(dead_code)] // будет использоваться командой probe_files
 pub fn ffprobe_command<R: Runtime>(app: &AppHandle<R>) -> Result<Command, AppError> {
     app.shell()
         .sidecar("ffprobe")
