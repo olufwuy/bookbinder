@@ -4,9 +4,10 @@ import { hasBrokenFiles, useBookStore } from '../../store/useBookStore';
 import ChapterList from './ChapterList';
 import CoverPanel from './CoverPanel';
 import MetadataForm from './MetadataForm';
+import UndoToast from './UndoToast';
 import UnsupportedBanner from './UnsupportedBanner';
 
-function EditorScreen() {
+function EditorScreen({ coverDrop }: { coverDrop: boolean }) {
   const { t } = useTranslation();
   const reset = useBookStore((s) => s.reset);
   const loading = useBookStore((s) => s.loading);
@@ -33,8 +34,8 @@ function EditorScreen() {
       </div>
       <UnsupportedBanner files={unsupported} />
       <div className="flex min-h-0 flex-1 gap-6">
-        <aside className="w-72 shrink-0 space-y-4 overflow-y-auto pr-3 [scrollbar-gutter:stable]">
-          <CoverPanel />
+        <aside className="w-72 shrink-0 space-y-4 scroll-thin overflow-y-auto pr-5">
+          <CoverPanel highlight={coverDrop} />
           <MetadataForm />
         </aside>
         <ChapterList />
@@ -56,6 +57,7 @@ function EditorScreen() {
           {t('editor.create')}
         </button>
       </footer>
+      <UndoToast />
     </div>
   );
 }

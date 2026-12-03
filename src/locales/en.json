@@ -57,6 +57,31 @@
     "total_one": "Total: {{count}} file, {{duration}}",
     "total_other": "Total: {{count}} files, {{duration}}",
     "openNew": "Open a new book? Current changes will be lost.",
-    "open": "Open"
+    "open": "Open",
+    "coverReplace": "Replace",
+    "coverFilter": "Images",
+    "coverDrop": "Drop the image to replace the cover",
+    "dragHandle": "Drag to reorder: {{title}}",
+    "remove": "Remove from the book: {{title}}",
+    "removed": "Chapter removed",
+    "undo": "Undo",
+    "chapterTitle": "Chapter title",
+    "sort": {
+      "label": "Sort by",
+      "natural": "Natural by name",
+      "name": "By name",
+      "track": "By track number",
+      "modified": "By modified date",
+      "duration": "By duration",
+      "manual": "Manual order",
+      "reverse": "Reverse order"
+    },
+    "dnd": {
+      "instructions": "To pick up a chapter, press space or enter. Use the arrow keys to move it, space or enter to drop it, escape to cancel.",
+      "pickedUp": "Picked up {{title}}. Position {{position}} of {{total}}.",
+      "movedTo": "{{title}} moved to position {{position}} of {{total}}.",
+      "dropped": "{{title}} dropped at position {{position}} of {{total}}.",
+      "cancelled": "Move cancelled. {{title}} returned to its position."
+    }
   }
 }

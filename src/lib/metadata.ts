@@ -28,15 +28,10 @@ export function autoMetadata(tags: Tags[], folderName: string): BookMetadata {
   };
 }
 
-/** File name without extension and without a leading track number. */
+/** File name without extension. Leading numbers are kept: they tell same-named chapters apart. */
 export function titleFromFileName(name: string): string {
   const dot = name.lastIndexOf('.');
-  const base = dot > 0 ? name.slice(0, dot) : name;
-  // 1-3 digits + explicit punctuation ("1. x", "03 - x"), or a zero-padded number + space ("01 x").
-  const stripped = base
-    .replace(/^(?:\d{1,3}\s*[.)\-–—_:]\s*|0\d{0,2}\s+)/u, '')
-    .trim();
-  return stripped === '' ? base : stripped;
+  return dot > 0 ? name.slice(0, dot) : name;
 }
 
 /**

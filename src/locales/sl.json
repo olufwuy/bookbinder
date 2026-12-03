@@ -61,6 +61,31 @@
     "total_few": "Skupaj: {{count}} datoteke, {{duration}}",
     "total_other": "Skupaj: {{count}} datotek, {{duration}}",
     "openNew": "Odpri novo knjigo? Trenutne spremembe bodo izgubljene.",
-    "open": "Odpri"
+    "open": "Odpri",
+    "coverReplace": "Zamenjaj",
+    "coverFilter": "Slike",
+    "coverDrop": "Spustite sliko, da zamenjate naslovnico",
+    "dragHandle": "Povlecite za spremembo vrstnega reda: {{title}}",
+    "remove": "Odstrani iz knjige: {{title}}",
+    "removed": "Poglavje odstranjeno",
+    "undo": "Razveljavi",
+    "chapterTitle": "Naslov poglavja",
+    "sort": {
+      "label": "Razvrsti po",
+      "natural": "Naravno po imenu",
+      "name": "Po imenu",
+      "track": "Po številki skladbe",
+      "modified": "Po datumu spremembe",
+      "duration": "Po trajanju",
+      "manual": "Ročni vrstni red",
+      "reverse": "Obrnjeni vrstni red"
+    },
+    "dnd": {
+      "instructions": "Za prijem poglavja pritisnite preslednico ali Enter. S puščičnimi tipkami ga premaknite, s preslednico ali Enter spustite, z Escape pa prekličete.",
+      "pickedUp": "Poglavje {{title}} je prijeto. Položaj {{position}} od {{total}}.",
+      "movedTo": "{{title}} premaknjeno na položaj {{position}} od {{total}}.",
+      "dropped": "{{title}} spuščeno na položaj {{position}} od {{total}}.",
+      "cancelled": "Premik preklican. {{title}} vrnjen na prvotni položaj."
+    }
   }
 }

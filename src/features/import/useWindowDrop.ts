@@ -1,9 +1,16 @@
 import { getCurrentWebview } from '@tauri-apps/api/webview';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-/** Whole-window drag&drop. Returns true while something is dragged over the window. */
-export function useWindowDrop(onDrop: (paths: string[]) => void): boolean {
-  const [dragging, setDragging] = useState(false);
+/** Whole-window drag&drop. Returns the dragged paths while something is over the window, else null. */
+export function useWindowDrop(
+  onDrop: (paths: string[]) => void,
+): string[] | null {
+  const [dragging, setDragging] = useState<string[] | null>(null);
+  // Kept in a ref so the subscription is not recreated when the callback changes.
+  const dropRef = useRef(onDrop);
+  useEffect(() => {
+    dropRef.current = onDrop;
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -12,9 +19,11 @@ export function useWindowDrop(onDrop: (paths: string[]) => void): boolean {
       void getCurrentWebview()
         .onDragDropEvent((event) => {
           const p = event.payload;
-          if (p.type === 'enter' || p.type === 'over') setDragging(true);
-          else setDragging(false);
-          if (p.type === 'drop') onDrop(p.paths);
+          // 'over' carries no paths: keep those from 'enter'.
+          if (p.type === 'enter') setDragging(p.paths);
+          else if (p.type === 'over') setDragging((d) => d ?? []);
+          else setDragging(null);
+          if (p.type === 'drop') dropRef.current(p.paths);
         })
         .then((fn) => {
           if (cancelled) fn();
@@ -30,7 +39,7 @@ export function useWindowDrop(onDrop: (paths: string[]) => void): boolean {
       cancelled = true;
       unlisten?.();
     };
-  }, [onDrop]);
+  }, []);
 
   return dragging;
 }

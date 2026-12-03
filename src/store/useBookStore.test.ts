@@ -5,7 +5,10 @@ import {
   type Chapter,
   type LoadedBook,
 } from '../features/import/loadBook';
+import { loadCover } from '../lib/api';
 import { hasBrokenFiles, totalDurationMs, useBookStore } from './useBookStore';
+
+vi.mock('../lib/api', () => ({ loadCover: vi.fn() }));
 
 vi.mock('../features/import/loadBook', async (orig) => ({
   ...(await orig<typeof import('../features/import/loadBook')>()),
@@ -103,5 +106,117 @@ describe('store loading', () => {
     expect(s.chapters).toHaveLength(1);
     expect(s.error).toBeTruthy();
     expect(s.confirmPaths).toBeNull();
+  });
+});
+
+describe('chapter editing', () => {
+  const named = (id: string): Chapter => ({
+    ...ch(1000),
+    id,
+    title: id,
+    file: { path: id, relPath: id, name: id, size: 0, modifiedMs: 0 },
+  });
+  const order = () => useBookStore.getState().chapters.map((c) => c.id);
+  const st = () => useBookStore.getState();
+  beforeEach(() => {
+    vi.resetAllMocks();
+    st().reset();
+    useBookStore.setState({
+      chapters: ['1', '10', '2', '3'].map(named),
+      sort: { kind: 'manual', direction: 'asc' },
+    });
+  });
+
+  it('reorder makes the order manual', () => {
+    st().reorder('3', '1');
+    expect(order()).toEqual(['3', '1', '10', '2']);
+    expect(st().sort.kind).toBe('manual');
+  });
+
+  it('remove + undo restores the position', () => {
+    st().removeChapter('10');
+    expect(order()).toEqual(['1', '2', '3']);
+    st().undoRemove();
+    expect(order()).toEqual(['1', '10', '2', '3']);
+    expect(st().removed).toBeNull();
+  });
+
+  it('undo after a sort change re-sorts', () => {
+    st().removeChapter('10');
+    st().setSort('name');
+    st().undoRemove();
+    expect(order()).toEqual(['1', '10', '2', '3']);
+  });
+
+  it('undo in manual mode goes after the previous neighbour', () => {
+    st().removeChapter('2');
+    st().reorder('3', '1');
+    expect(order()).toEqual(['3', '1', '10']);
+    st().undoRemove();
+    expect(order()).toEqual(['3', '1', '10', '2']);
+  });
+
+  it('undo falls back to the index when the neighbour is gone', () => {
+    st().removeChapter('2');
+    useBookStore.setState((s) => ({
+      chapters: s.chapters.filter((c) => c.id !== '10'),
+    }));
+    st().undoRemove();
+    expect(order()).toEqual(['1', '3', '2']);
+  });
+
+  it('second removal finalizes the first', () => {
+    st().removeChapter('1');
+    st().removeChapter('2');
+    st().undoRemove();
+    expect(order()).toEqual(['10', '2', '3']);
+  });
+
+  it('rename ignores empty titles', () => {
+    st().renameChapter('1', '  New ');
+    expect(st().chapters[0].title).toBe('New');
+    st().renameChapter('1', '   ');
+    expect(st().chapters[0].title).toBe('New');
+  });
+
+  it('changing the sort re-sorts; direction flips; manual is not selectable', () => {
+    st().setSort('name');
+    expect(order()).toEqual(['1', '10', '2', '3']);
+    st().toggleSortDirection();
+    expect(order()).toEqual(['3', '2', '10', '1']);
+    st().setSort('natural');
+    expect(order()).toEqual(['10', '3', '2', '1']);
+    st().reorder('1', '10');
+    st().setSort('manual');
+    expect(st().sort.kind).toBe('manual');
+    const before = order();
+    st().toggleSortDirection();
+    expect(order()).toEqual(before);
+  });
+
+  it('replaceCover sets the cover; failure keeps the old one', async () => {
+    vi.mocked(loadCover).mockResolvedValueOnce('data:a');
+    await st().replaceCover('/a.png');
+    expect(st()).toMatchObject({
+      cover: { kind: 'image', path: '/a.png' },
+      coverPreview: 'data:a',
+    });
+    vi.mocked(loadCover).mockRejectedValueOnce({ code: 'x', detail: '' });
+    await st().replaceCover('/b.png');
+    expect(st().coverPreview).toBe('data:a');
+    expect(st().coverError).toBeTruthy();
+  });
+
+  it('only the last cover replacement wins', async () => {
+    let resolveFirst: (v: string) => void = () => {};
+    vi.mocked(loadCover)
+      .mockReturnValueOnce(new Promise((r) => (resolveFirst = r)))
+      .mockResolvedValueOnce('data:second');
+    const first = st().replaceCover('/1.png');
+    await st().replaceCover('/2.png');
+    resolveFirst('data:first');
+    await first;
+    expect(st().coverPreview).toBe('data:second');
+    expect(st().cover).toMatchObject({ path: '/2.png' });
   });
 });

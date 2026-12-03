@@ -1,3 +1,4 @@
+import { arrayMove } from '@dnd-kit/sortable';
 import { create } from 'zustand';
 import {
   ImportCancelled,
@@ -5,7 +6,12 @@ import {
   type Chapter,
   type SubfolderAnswer,
 } from '../features/import/loadBook';
-import type { Cover } from '../lib/api';
+import { loadCover, type Cover } from '../lib/api';
+import {
+  sortChapters,
+  type SortKind,
+  type SortState,
+} from '../lib/sortChapters';
 import type { BookMetadata } from '../lib/metadata';
 
 export type { Chapter };
@@ -29,6 +35,15 @@ export const totalDurationMs = (chapters: Chapter[]): number =>
 export const hasBrokenFiles = (chapters: Chapter[]): boolean =>
   chapters.some((c) => c.probe?.error);
 
+export interface RemovedChapter {
+  chapter: Chapter;
+  index: number;
+  /** Id of the previous neighbour, to restore the place in manual order. */
+  prevId: string | null;
+  /** Increases with every removal; lets the toast restart its timer. */
+  seq: number;
+}
+
 interface BookState {
   screen: 'start' | 'editor';
   sourceFolder: string | null;
@@ -36,6 +51,11 @@ interface BookState {
   metadata: BookMetadata;
   cover: Cover;
   coverPreview: string | null;
+  /** Error of the last cover replacement; the old cover stays. */
+  coverError: unknown;
+  sort: SortState;
+  /** The last removed chapter, available for undo. */
+  removed: RemovedChapter | null;
   unsupported: string[];
   loading: boolean;
   emptyFolder: boolean;
@@ -48,6 +68,18 @@ interface BookState {
   cancelConfirm: () => void;
   answerSubfolders: (answer: SubfolderAnswer) => void;
   setMetadata: (patch: Partial<BookMetadata>) => void;
+  reorder: (activeId: string, overId: string) => void;
+  removeChapter: (id: string) => RemovedChapter | null;
+  undoRemove: () => void;
+  /** Makes the removal final (toast closed). */
+  dismissRemoved: () => void;
+  renameChapter: (id: string, title: string) => void;
+  setSort: (kind: SortKind) => void;
+  toggleSortDirection: () => void;
+  setCover: (cover: Cover, preview: string | null) => void;
+  setCoverError: (error: unknown) => void;
+  /** Loads an image as the new cover; on failure sets coverError and keeps the old one. */
+  replaceCover: (path: string) => Promise<void>;
   reset: () => void;
 }
 
@@ -58,6 +90,9 @@ const initial = {
   metadata: emptyMetadata,
   cover: { kind: 'none' } as Cover,
   coverPreview: null,
+  coverError: null as unknown,
+  sort: { kind: 'natural', direction: 'asc' } as SortState,
+  removed: null as RemovedChapter | null,
   unsupported: [],
   loading: false,
   emptyFolder: false,
@@ -69,6 +104,8 @@ const initial = {
 let pendingAnswer: ((answer: SubfolderAnswer) => void) | null = null;
 // Bumped by reset() and by every new load; a load result is applied only if it still matches.
 let generation = 0;
+// Bumped by every cover replacement; only the latest one is applied.
+let coverGen = 0;
 
 export const useBookStore = create<BookState>((set, get) => {
   const load = async (paths: string[]) => {
@@ -125,6 +162,100 @@ export const useBookStore = create<BookState>((set, get) => {
 
     setMetadata: (patch) =>
       set((s) => ({ metadata: { ...s.metadata, ...patch } })),
+
+    reorder: (activeId, overId) =>
+      set((s) => {
+        const from = s.chapters.findIndex((c) => c.id === activeId);
+        const to = s.chapters.findIndex((c) => c.id === overId);
+        if (from < 0 || to < 0 || from === to) return {};
+        return {
+          chapters: arrayMove(s.chapters, from, to),
+          sort: { ...s.sort, kind: 'manual' },
+        };
+      }),
+
+    removeChapter: (id) => {
+      const { chapters, removed } = get();
+      const index = chapters.findIndex((c) => c.id === id);
+      if (index < 0) return null;
+      const info = {
+        chapter: chapters[index],
+        index,
+        prevId: chapters[index - 1]?.id ?? null,
+        seq: (removed?.seq ?? 0) + 1,
+      };
+      set({ chapters: chapters.filter((c) => c.id !== id), removed: info });
+      return info;
+    },
+
+    undoRemove: () =>
+      set((s) => {
+        const r = s.removed;
+        if (!r) return {};
+        let chapters = [...s.chapters];
+        const manual = s.sort.kind === 'manual';
+        const prev =
+          manual && r.prevId !== null
+            ? chapters.findIndex((c) => c.id === r.prevId)
+            : -1;
+        const at =
+          manual && r.prevId === null
+            ? 0
+            : prev >= 0
+              ? prev + 1
+              : Math.min(r.index, chapters.length);
+        chapters.splice(at, 0, r.chapter);
+        if (!manual) chapters = sortChapters(chapters, s.sort);
+        return { chapters, removed: null };
+      }),
+
+    dismissRemoved: () => set({ removed: null }),
+
+    renameChapter: (id, title) => {
+      const clean = title.trim();
+      if (!clean) return;
+      set((s) => ({
+        chapters: s.chapters.map((c) =>
+          c.id === id ? { ...c, title: clean } : c,
+        ),
+      }));
+    },
+
+    setSort: (kind) =>
+      set((s) => {
+        if (kind === 'manual') return {};
+        const sort = { ...s.sort, kind };
+        return { sort, chapters: sortChapters(s.chapters, sort) };
+      }),
+
+    toggleSortDirection: () =>
+      set((s) => {
+        if (s.sort.kind === 'manual') return {};
+        const sort: SortState = {
+          ...s.sort,
+          direction: s.sort.direction === 'asc' ? 'desc' : 'asc',
+        };
+        return { sort, chapters: sortChapters(s.chapters, sort) };
+      }),
+
+    setCover: (cover, preview) =>
+      set({ cover, coverPreview: preview, coverError: null }),
+
+    setCoverError: (coverError) => set({ coverError }),
+
+    replaceCover: async (path) => {
+      const gen = generation;
+      const cg = ++coverGen;
+      const current = () => gen === generation && cg === coverGen;
+      const cover: Cover = { kind: 'image', path };
+      try {
+        const preview = await loadCover(cover);
+        if (preview === null) throw { code: 'cover_load_failed', detail: path };
+        if (current()) get().setCover(cover, preview);
+      } catch (coverError) {
+        if (current()) set({ coverError });
+      }
+    },
 
     reset: () => {
       generation++;

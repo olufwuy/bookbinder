@@ -61,7 +61,7 @@ describe('loadBook', () => {
     expect(ask).not.toHaveBeenCalled();
     expect(book?.metadata.title).toBe('Книга & co');
     expect(book?.metadata.author).toBe('Автор');
-    expect(book?.chapters.map((c) => c.title)).toEqual(['Один', '02']);
+    expect(book?.chapters.map((c) => c.title)).toEqual(['01 - Один', '02']);
     expect(book?.coverPreview).toBe('data:image/jpeg;base64,AA');
     expect(book?.unsupported).toEqual(['x.txt']);
     expect(api.pickCover).toHaveBeenCalledWith(
