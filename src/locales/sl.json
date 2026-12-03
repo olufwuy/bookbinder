@@ -3,9 +3,6 @@
     "name": "Bookbinder",
     "tagline": "Spremenite mapo z mp3 datotekami v zvočno knjigo"
   },
-  "ffmpegCheck": {
-    "button": "Preveri ffmpeg"
-  },
   "errors": {
     "ffmpeg_not_found": "ffmpeg ni bil najden. Znova namestite aplikacijo.",
     "ffmpeg_spawn_failed": "ffmpeg ni bilo mogoče zagnati.",
@@ -15,6 +12,55 @@
     "folder_read_failed": "Mape ni bilo mogoče prebrati. Preverite dovoljenja za dostop.",
     "probe_failed": "Te datoteke ni bilo mogoče prebrati. Odstranite jo iz knjige.",
     "probe_no_duration": "Dolžine te datoteke ni bilo mogoče ugotoviti. Odstranite jo iz knjige.",
+    "cover_load_failed": "Naslovnice ni bilo mogoče naložiti.",
     "unknown": "Nekaj je šlo narobe."
+  },
+  "common": {
+    "yes": "Da",
+    "no": "Ne",
+    "cancel": "Prekliči"
+  },
+  "start": {
+    "title": "Povlecite mapo z mp3 datotekami sem",
+    "dropHere": "Spustite za odpiranje",
+    "choose": "Izberi mapo",
+    "scanning": "Pregledovanje…",
+    "emptyFolder": "V tej mapi ni datotek mp3"
+  },
+  "subfolders": {
+    "question": "Najdene so podmape. Vključim datoteke iz njih?"
+  },
+  "duration": {
+    "hm": "{{hours}} h {{minutes}} min",
+    "m": "{{minutes}} min",
+    "lessThanMinute": "< 1 min"
+  },
+  "editor": {
+    "newBook": "Nova knjiga",
+    "cover": "Naslovnica",
+    "noCover": "Brez naslovnice",
+    "chapters": "Poglavja",
+    "show": "Pokaži",
+    "hide": "Skrij",
+    "create": "Ustvari knjigo",
+    "removeBroken": "Odstranite datoteke, označene z rdečo",
+    "fields": {
+      "title": "Naslov",
+      "author": "Avtor",
+      "narrator": "Bralec",
+      "year": "Leto",
+      "genre": "Žanr",
+      "description": "Opis"
+    },
+    "unsupported_one": "Najdena je {{count}} datoteka, ki ne bo dodana",
+    "unsupported_two": "Najdeni sta {{count}} datoteki, ki ne bosta dodani",
+    "unsupported_few": "Najdene so {{count}} datoteke, ki ne bodo dodane",
+    "unsupported_other": "Najdenih je {{count}} datotek, ki ne bodo dodane",
+    "total_one": "Skupaj: {{count}} datoteka, {{duration}}",
+    "total_two": "Skupaj: {{count}} datoteki, {{duration}}",
+    "total_few": "Skupaj: {{count}} datoteke, {{duration}}",
+    "total_other": "Skupaj: {{count}} datotek, {{duration}}",
+    "openNew": "Odpri novo knjigo? Trenutne spremembe bodo izgubljene.",
+    "open": "Odpri"
   }
 }

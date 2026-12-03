@@ -1,5 +1,5 @@
 use crate::error::AppError;
-use crate::ffmpeg::ffprobe_command;
+use crate::ffmpeg::{ffprobe_command, run_with_timeout};
 use futures::StreamExt;
 use serde::Serialize;
 use serde_json::Value;
@@ -8,7 +8,6 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tauri::AppHandle;
-use tauri_plugin_shell::process::CommandEvent;
 
 const PROBE_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -146,42 +145,10 @@ async fn run_probe(app: &AppHandle, path: &str) -> Result<(Option<u64>, Tags, bo
     if !path.is_absolute() {
         return Err(probe_failed("path must be absolute"));
     }
-    let (mut rx, child) = ffprobe_command(app)?
-        .args(probe_args(&path))
-        .spawn()
-        .map_err(|e| probe_failed(e.to_string()))?;
-    let collect = async {
-        let (mut out, mut err, mut code) = (Vec::new(), Vec::new(), None);
-        while let Some(ev) = rx.recv().await {
-            match ev {
-                CommandEvent::Stdout(b) => out.extend(b),
-                CommandEvent::Stderr(b) => err.extend(b),
-                CommandEvent::Terminated(p) => code = Some(p),
-                CommandEvent::Error(e) => return Err(probe_failed(e)),
-                _ => {}
-            }
-        }
-        Ok((out, err, code))
-    };
-    let (out, err, code) = match tokio::time::timeout(PROBE_TIMEOUT, collect).await {
-        Ok(r) => r?,
-        Err(_) => {
-            let _ = child.kill();
-            return Err(probe_failed("timeout"));
-        }
-    };
-    let ok = code.as_ref().is_some_and(|c| c.code == Some(0));
-    if !ok {
-        let stderr = String::from_utf8_lossy(&err).trim().to_owned();
-        return Err(probe_failed(if stderr.is_empty() {
-            match code {
-                Some(c) => format!("ffprobe exited with code {:?}", c.code),
-                None => "ffprobe terminated without status".to_owned(),
-            }
-        } else {
-            stderr
-        }));
-    }
+    let cmd = ffprobe_command(app)?.args(probe_args(&path));
+    let out = run_with_timeout(cmd, PROBE_TIMEOUT, "ffprobe")
+        .await
+        .map_err(probe_failed)?;
     parse_probe_json(&String::from_utf8_lossy(&out))
         .map_err(|e| probe_failed(format!("bad ffprobe json: {e}")))
 }

@@ -1,8 +1,15 @@
 use super::scan::ImageFile;
+use crate::error::AppError;
+use crate::ffmpeg::{ffmpeg_command, run_with_timeout};
 use crate::sort::natural_cmp;
-use serde::Serialize;
+use base64::Engine;
+use serde::{Deserialize, Serialize};
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+use tauri::AppHandle;
 
-#[derive(Debug, Serialize, PartialEq)]
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum Cover {
     Image { path: String },
@@ -56,6 +63,59 @@ pub fn pick_cover(
     first_audio_has_cover: bool,
 ) -> Cover {
     pick(&images, first_audio.as_deref(), first_audio_has_cover)
+}
+
+/// Аргументы ffmpeg для JPEG-превью в stdout; путь после `-i`.
+pub fn cover_args(path: &Path) -> Vec<OsString> {
+    let mut a: Vec<OsString> = ["-hide_banner", "-v", "error", "-i"]
+        .map(OsString::from)
+        .into();
+    a.push(path.as_os_str().to_owned());
+    a.extend(
+        [
+            "-map",
+            "0:v:0",
+            "-frames:v",
+            "1",
+            "-vf",
+            "scale='min(600,iw)':'min(600,ih)':force_original_aspect_ratio=decrease",
+            "-c:v",
+            "mjpeg",
+            "-q:v",
+            "4",
+            "-f",
+            "mjpeg",
+            "pipe:1",
+        ]
+        .map(OsString::from),
+    );
+    a
+}
+
+fn cover_failed(detail: impl Into<String>) -> AppError {
+    AppError::new("cover_load_failed", detail)
+}
+
+#[tauri::command]
+pub async fn load_cover(app: AppHandle, cover: Cover) -> Result<Option<String>, AppError> {
+    let path = match cover {
+        Cover::None => return Ok(None),
+        Cover::Image { path } | Cover::Embedded { path } => PathBuf::from(path),
+    };
+    if !path.is_absolute() {
+        return Err(cover_failed("path must be absolute"));
+    }
+    let cmd = ffmpeg_command(&app)?.args(cover_args(&path));
+    let out = run_with_timeout(cmd, Duration::from_secs(30), "ffmpeg")
+        .await
+        .map_err(cover_failed)?;
+    if out.is_empty() {
+        return Err(cover_failed("ffmpeg produced no image"));
+    }
+    Ok(Some(format!(
+        "data:image/jpeg;base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(out)
+    )))
 }
 
 #[cfg(test)]
@@ -119,6 +179,30 @@ mod tests {
         );
         assert_eq!(pick(&[], Some("/a.mp3"), false), Cover::None);
         assert_eq!(pick(&[], None, true), Cover::None);
+    }
+
+    #[test]
+    fn cover_args_path_after_i() {
+        let p = std::env::temp_dir().join("-обложка & 🎧.jpg");
+        let a = cover_args(&p);
+        let i = a.iter().position(|x| x == "-i").unwrap();
+        assert_eq!(a[i + 1], p.as_os_str());
+        assert_eq!(a.last().unwrap(), "pipe:1");
+    }
+
+    #[test]
+    fn deserializes_cover() {
+        let c: Cover = serde_json::from_str(r#"{"kind":"embedded","path":"/a.mp3"}"#).unwrap();
+        assert_eq!(
+            c,
+            Cover::Embedded {
+                path: "/a.mp3".into()
+            }
+        );
+        assert_eq!(
+            serde_json::from_str::<Cover>(r#"{"kind":"none"}"#).unwrap(),
+            Cover::None
+        );
     }
 
     #[test]

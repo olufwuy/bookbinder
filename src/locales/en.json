@@ -3,9 +3,6 @@
     "name": "Bookbinder",
     "tagline": "Turn a folder of mp3 files into an audiobook"
   },
-  "ffmpegCheck": {
-    "button": "Check ffmpeg"
-  },
   "errors": {
     "ffmpeg_not_found": "ffmpeg was not found. Please reinstall the app.",
     "ffmpeg_spawn_failed": "ffmpeg could not be started.",
@@ -15,6 +12,51 @@
     "folder_read_failed": "This folder could not be read. Check the access permissions.",
     "probe_failed": "This file could not be read. Remove it from the book.",
     "probe_no_duration": "Could not determine the length of this file. Remove it from the book.",
+    "cover_load_failed": "The cover could not be loaded.",
     "unknown": "Something went wrong."
+  },
+  "common": {
+    "yes": "Yes",
+    "no": "No",
+    "cancel": "Cancel"
+  },
+  "start": {
+    "title": "Drop a folder with mp3 files here",
+    "dropHere": "Drop to open",
+    "choose": "Choose folder",
+    "scanning": "Scanning…",
+    "emptyFolder": "There are no mp3 files in this folder"
+  },
+  "subfolders": {
+    "question": "Subfolders found. Include the files from them?"
+  },
+  "duration": {
+    "hm": "{{hours}} h {{minutes}} min",
+    "m": "{{minutes}} min",
+    "lessThanMinute": "< 1 min"
+  },
+  "editor": {
+    "newBook": "New book",
+    "cover": "Cover",
+    "noCover": "No cover",
+    "chapters": "Chapters",
+    "show": "Show",
+    "hide": "Hide",
+    "create": "Create book",
+    "removeBroken": "Remove the files marked in red",
+    "fields": {
+      "title": "Title",
+      "author": "Author",
+      "narrator": "Narrator",
+      "year": "Year",
+      "genre": "Genre",
+      "description": "Description"
+    },
+    "unsupported_one": "{{count}} file was found that will not be added",
+    "unsupported_other": "{{count}} files were found that will not be added",
+    "total_one": "Total: {{count}} file, {{duration}}",
+    "total_other": "Total: {{count}} files, {{duration}}",
+    "openNew": "Open a new book? Current changes will be lost.",
+    "open": "Open"
   }
 }

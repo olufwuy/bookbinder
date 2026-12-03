@@ -51,6 +51,56 @@ fn read_err(p: &Path, e: std::io::Error) -> AppError {
     AppError::new("folder_read_failed", format!("{}: {e}", p.display()))
 }
 
+/// Классификация файла (mp3 / картинка / прочее / игнор); общая для папки и перетащенных файлов.
+fn classify_file(
+    path: &Path,
+    name: String,
+    rel_s: String,
+    meta: &fs::Metadata,
+    res: &mut ScanResult,
+) {
+    if is_ignored(&name) {
+        res.ignored_count += 1;
+        return;
+    }
+    let ext = path
+        .extension()
+        .map(|e| e.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    let Some(abs) = path.to_str().map(str::to_owned) else {
+        res.unsupported.push(rel_s); // не UTF-8
+        return;
+    };
+    match ext.as_str() {
+        "mp3" => res.audio.push(AudioFile {
+            path: abs,
+            rel_path: rel_s,
+            name,
+            size: meta.len(),
+            modified_ms: meta
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_millis() as u64)
+                .unwrap_or(0),
+        }),
+        "jpg" | "jpeg" | "png" | "webp" => {
+            let (width, height) = match imagesize::size(path) {
+                Ok(s) => (Some(s.width as u32), Some(s.height as u32)),
+                Err(_) => (None, None),
+            };
+            res.images.push(ImageFile {
+                path: abs,
+                rel_path: rel_s,
+                name,
+                width,
+                height,
+            })
+        }
+        _ => res.unsupported.push(rel_s),
+    }
+}
+
 const MAX_DEPTH: u32 = 32;
 
 fn walk(
@@ -98,48 +148,19 @@ fn walk(
             }
             continue;
         }
-        if is_ignored(&name) {
-            res.ignored_count += 1;
-            continue;
-        }
-        let ext = path
-            .extension()
-            .map(|e| e.to_string_lossy().to_lowercase())
-            .unwrap_or_default();
-        let Some(abs) = path.to_str().map(str::to_owned) else {
-            res.unsupported.push(rel_s); // не UTF-8
-            continue;
-        };
-        match ext.as_str() {
-            "mp3" => res.audio.push(AudioFile {
-                path: abs,
-                rel_path: rel_s,
-                name,
-                size: meta.len(),
-                modified_ms: meta
-                    .modified()
-                    .ok()
-                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-                    .map(|d| d.as_millis() as u64)
-                    .unwrap_or(0),
-            }),
-            "jpg" | "jpeg" | "png" | "webp" => {
-                let (width, height) = match imagesize::size(&path) {
-                    Ok(s) => (Some(s.width as u32), Some(s.height as u32)),
-                    Err(_) => (None, None),
-                };
-                res.images.push(ImageFile {
-                    path: abs,
-                    rel_path: rel_s,
-                    name,
-                    width,
-                    height,
-                })
-            }
-            _ => res.unsupported.push(rel_s),
-        }
+        classify_file(&path, name, rel_s, &meta, res);
     }
     Ok(())
+}
+
+fn sort_result(res: &mut ScanResult) {
+    let key = |s: &str| sort_key(Path::new(s));
+    res.audio
+        .sort_by(|a, b| natural_cmp(&key(&a.rel_path), &key(&b.rel_path)));
+    res.images
+        .sort_by(|a, b| natural_cmp(&key(&a.rel_path), &key(&b.rel_path)));
+    res.unsupported
+        .sort_by(|a, b| natural_cmp(&key(a), &key(b)));
 }
 
 pub fn scan_dir(path: &Path, include_subfolders: bool) -> Result<ScanResult, AppError> {
@@ -151,21 +172,39 @@ pub fn scan_dir(path: &Path, include_subfolders: bool) -> Result<ScanResult, App
     }
     let mut res = ScanResult::default();
     walk(path, path, 0, include_subfolders, &mut res)?;
-    res.audio.sort_by(|a, b| {
-        natural_cmp(
-            &sort_key(Path::new(&a.rel_path)),
-            &sort_key(Path::new(&b.rel_path)),
-        )
-    });
-    res.images.sort_by(|a, b| {
-        natural_cmp(
-            &sort_key(Path::new(&a.rel_path)),
-            &sort_key(Path::new(&b.rel_path)),
-        )
-    });
-    res.unsupported
-        .sort_by(|a, b| natural_cmp(&sort_key(Path::new(a)), &sort_key(Path::new(b))));
+    sort_result(&mut res);
     Ok(res)
+}
+
+/// Скан списка отдельных файлов (drag-and-drop); relPath = имя файла.
+pub fn scan_paths(paths: &[PathBuf]) -> ScanResult {
+    let mut res = ScanResult::default();
+    let mut seen = std::collections::HashSet::new();
+    for p in paths {
+        if !seen.insert(p) {
+            continue;
+        }
+        let name = p
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| p.to_string_lossy().into_owned());
+        match fs::metadata(p) {
+            Ok(m) if p.is_absolute() && m.is_file() => {
+                classify_file(p, name.clone(), name, &m, &mut res)
+            }
+            _ => res.unsupported.push(name),
+        }
+    }
+    sort_result(&mut res);
+    res
+}
+
+#[tauri::command]
+pub async fn scan_files(paths: Vec<String>) -> Result<ScanResult, AppError> {
+    let paths: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
+    tauri::async_runtime::spawn_blocking(move || scan_paths(&paths))
+        .await
+        .map_err(|e| AppError::new("folder_read_failed", e.to_string()))
 }
 
 #[tauri::command]
@@ -217,6 +256,46 @@ mod tests {
         assert_eq!(r.ignored_count, 3);
         assert!(r.has_subfolders);
         assert!(r.audio[0].path.starts_with(d.path().to_str().unwrap()));
+    }
+
+    #[test]
+    fn scan_paths_files_and_rejects() {
+        let d = fixture();
+        let r = d.path();
+        let v = vec![
+            r.join("10 track.mp3"),
+            r.join("01 Глава.mp3"),
+            r.join("cover.JPG"),
+            r.join(".DS_Store"),
+            r.join("CD2"),
+            r.join("missing.mp3"),
+            r.join("notes.txt"),
+            PathBuf::from("relative.mp3"),
+        ];
+        let res = scan_paths(&v);
+        let names: Vec<_> = res.audio.iter().map(|a| a.rel_path.as_str()).collect();
+        assert_eq!(names, ["01 Глава.mp3", "10 track.mp3"]);
+        assert_eq!(res.images.len(), 1);
+        assert_eq!(res.ignored_count, 1);
+        assert!(!res.has_subfolders);
+        assert_eq!(
+            res.unsupported,
+            ["CD2", "missing.mp3", "notes.txt", "relative.mp3"]
+        );
+    }
+
+    #[test]
+    fn scan_paths_dedups() {
+        let d = fixture();
+        let p = d.path().join("01 Глава.mp3");
+        let res = scan_paths(&[
+            p.clone(),
+            p,
+            d.path().join("notes.txt"),
+            d.path().join("notes.txt"),
+        ]);
+        assert_eq!(res.audio.len(), 1);
+        assert_eq!(res.unsupported, ["notes.txt"]);
     }
 
     #[test]

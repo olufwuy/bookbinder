@@ -21,3 +21,20 @@
 body {
   @apply bg-bg font-sans text-fg antialiased;
 }
+
+@layer components {
+  .btn-primary,
+  .btn-secondary {
+    @apply rounded-lg px-4 py-2 font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  /* indigo-600 + white text: AA contrast */
+  .btn-primary {
+    @apply bg-indigo-600 text-white enabled:hover:bg-indigo-700;
+  }
+  .btn-secondary {
+    @apply bg-muted/20 text-fg enabled:hover:bg-muted/30;
+  }
+  .input {
+    @apply w-full rounded-lg border border-muted/40 bg-surface px-3 py-2 text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent;
+  }
+}

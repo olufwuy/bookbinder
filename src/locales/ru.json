@@ -3,9 +3,6 @@
     "name": "Bookbinder",
     "tagline": "Превратите папку с mp3-файлами в аудиокнигу"
   },
-  "ffmpegCheck": {
-    "button": "Проверить ffmpeg"
-  },
   "errors": {
     "ffmpeg_not_found": "ffmpeg не найден. Переустановите приложение.",
     "ffmpeg_spawn_failed": "Не удалось запустить ffmpeg.",
@@ -15,6 +12,55 @@
     "folder_read_failed": "Не удалось открыть эту папку. Проверьте, есть ли у приложения доступ к ней.",
     "probe_failed": "Не удалось прочитать этот файл. Удалите его из книги.",
     "probe_no_duration": "Не удалось определить длину этого файла. Удалите его из книги.",
+    "cover_load_failed": "Не удалось загрузить обложку.",
     "unknown": "Что-то пошло не так."
+  },
+  "common": {
+    "yes": "Да",
+    "no": "Нет",
+    "cancel": "Отмена"
+  },
+  "start": {
+    "title": "Перетащите папку с mp3 сюда",
+    "dropHere": "Отпустите, чтобы открыть",
+    "choose": "Выбрать папку",
+    "scanning": "Сканирование…",
+    "emptyFolder": "В этой папке нет mp3-файлов"
+  },
+  "subfolders": {
+    "question": "Найдены подпапки. Включить файлы из них?"
+  },
+  "duration": {
+    "hm": "{{hours}} ч {{minutes}} мин",
+    "m": "{{minutes}} мин",
+    "lessThanMinute": "< 1 мин"
+  },
+  "editor": {
+    "newBook": "Новая книга",
+    "cover": "Обложка",
+    "noCover": "Нет обложки",
+    "chapters": "Главы",
+    "show": "Показать",
+    "hide": "Скрыть",
+    "create": "Создать книгу",
+    "removeBroken": "Уберите файлы, отмеченные красным",
+    "fields": {
+      "title": "Название",
+      "author": "Автор",
+      "narrator": "Чтец",
+      "year": "Год",
+      "genre": "Жанр",
+      "description": "Описание"
+    },
+    "unsupported_one": "Найден {{count}} файл, который не будет добавлен",
+    "unsupported_few": "Найдено {{count}} файла, которые не будут добавлены",
+    "unsupported_many": "Найдено {{count}} файлов, которые не будут добавлены",
+    "unsupported_other": "Найдено {{count}} файла, которые не будут добавлены",
+    "total_one": "Итого: {{count}} файл, {{duration}}",
+    "total_few": "Итого: {{count}} файла, {{duration}}",
+    "total_many": "Итого: {{count}} файлов, {{duration}}",
+    "total_other": "Итого: {{count}} файла, {{duration}}",
+    "openNew": "Открыть новую книгу? Текущие изменения будут потеряны.",
+    "open": "Открыть"
   }
 }

@@ -31,7 +31,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$ROOT/src-tauri/binaries"
 # Stamp includes the build config key, so changing flags/min macOS version triggers a rebuild.
 MACOS_MIN="12.0"
-STAMP_VALUE="$FFMPEG_VERSION-macos$MACOS_MIN"
+STAMP_VALUE="$FFMPEG_VERSION-macos$MACOS_MIN-mux2"
 STAMP="$OUT/.ffmpeg-$TRIPLE.version"
 mkdir -p "$OUT"
 
@@ -75,7 +75,7 @@ cd "$BUILD"
   --enable-demuxer=mp3,concat,ffmetadata,image2,mov \
   --enable-decoder=mp3,mp3float,mjpeg,png,webp \
   --enable-encoder=aac,aac_at,mjpeg \
-  --enable-muxer=mp4,ipod \
+  --enable-muxer=mp4,ipod,mjpeg,image2 \
   --enable-parser=mpegaudio,mjpeg,png,webp \
   --enable-filter=aresample,aformat,anull,null,format,scale,abuffer,abuffersink,buffer,buffersink \
   --enable-protocol=file,pipe
