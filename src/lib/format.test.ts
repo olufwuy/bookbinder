@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatClock, splitHoursMinutes } from './format';
+import { formatClock, formatDuration, splitHoursMinutes } from './format';
 
 describe('formatClock', () => {
   it.each([
@@ -24,5 +24,17 @@ describe('splitHoursMinutes', () => {
       minutes: 0,
     });
     expect(splitHoursMinutes(0)).toEqual({ hours: 0, minutes: 0 });
+  });
+});
+
+describe('formatDuration', () => {
+  const t = ((k: string, o?: object) =>
+    `${k}${o ? JSON.stringify(o) : ''}`) as never;
+  it('picks the unit', () => {
+    expect(formatDuration(7500000, t)).toBe(
+      'duration.hm{"hours":2,"minutes":5}',
+    );
+    expect(formatDuration(420000, t)).toBe('duration.m{"minutes":7}');
+    expect(formatDuration(10000, t)).toBe('duration.lessThanMinute');
   });
 });

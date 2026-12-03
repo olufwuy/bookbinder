@@ -6,7 +6,18 @@ import {
   type Chapter,
   type SubfolderAnswer,
 } from '../features/import/loadBook';
-import { loadCover, type Cover } from '../lib/api';
+import {
+  DEFAULT_PRESET,
+  cancelConvert,
+  checkOutput,
+  convert,
+  loadCover,
+  onConvertDone,
+  onConvertError,
+  onConvertProgress,
+  type Cover,
+} from '../lib/api';
+import { buildConvertJob, pickOutputFolder } from '../lib/convert';
 import {
   sortChapters,
   type SortKind,
@@ -32,6 +43,21 @@ export const totalDurationMs = (chapters: Chapter[]): number =>
     0,
   );
 
+/** Single source of truth for whether "Create" may run (button and hotkey). */
+export const canCreateBook = (s: {
+  screen: string;
+  loading: boolean;
+  checking: boolean;
+  outputPath: string | null;
+  chapters: Chapter[];
+}): boolean =>
+  s.screen === 'editor' &&
+  !s.loading &&
+  !s.checking &&
+  !!s.outputPath &&
+  s.chapters.length > 0 &&
+  !hasBrokenFiles(s.chapters);
+
 export const hasBrokenFiles = (chapters: Chapter[]): boolean =>
   chapters.some((c) => c.probe?.error);
 
@@ -45,7 +71,7 @@ export interface RemovedChapter {
 }
 
 interface BookState {
-  screen: 'start' | 'editor';
+  screen: 'start' | 'editor' | 'convert' | 'done' | 'convertError';
   sourceFolder: string | null;
   chapters: Chapter[];
   metadata: BookMetadata;
@@ -63,6 +89,32 @@ interface BookState {
   subfolderPrompt: boolean;
   /** Paths dropped on the editor, waiting for the "open new book?" confirmation. */
   confirmPaths: string[] | null;
+  /** Full path of the future .m4b; null until suggested. */
+  outputPath: string | null;
+  /** True once the user picked the folder by hand. */
+  outputFolderManual: boolean;
+  percent: number;
+  etaMs: number | null;
+  /** Error shown on the editor after a failed pre-check. */
+  createError: unknown;
+  checking: boolean;
+  /** Set when the target file exists: offers overwrite / alternative name. */
+  overwritePrompt: { alternative: string } | null;
+  /** Error of the failed conversion. */
+  convertError: unknown;
+  setOutputPath: (path: string) => void;
+  chooseOutputFolder: () => Promise<void>;
+  /** Pre-checks the target and starts the conversion (or asks about overwriting). */
+  requestCreate: () => Promise<void>;
+  /**
+   * Starts the conversion; `path` overrides the target (alternative name),
+   * `allowOverwrite` is true only after an explicit "Replace".
+   */
+  startConvert: (path?: string, allowOverwrite?: boolean) => Promise<void>;
+  cancelOverwrite: () => void;
+  /** Stops the conversion and returns to the editor with all edits. */
+  cancelConversion: () => Promise<void>;
+  backToEditor: () => void;
   openPaths: (paths: string[]) => Promise<void>;
   confirmOpen: () => Promise<void>;
   cancelConfirm: () => void;
@@ -99,6 +151,14 @@ const initial = {
   error: null,
   subfolderPrompt: false,
   confirmPaths: null as string[] | null,
+  outputPath: null as string | null,
+  outputFolderManual: false,
+  percent: 0,
+  etaMs: null as number | null,
+  createError: null as unknown,
+  checking: false,
+  overwritePrompt: null as { alternative: string } | null,
+  convertError: null as unknown,
 };
 
 let pendingAnswer: ((answer: SubfolderAnswer) => void) | null = null;
@@ -106,6 +166,13 @@ let pendingAnswer: ((answer: SubfolderAnswer) => void) | null = null;
 let generation = 0;
 // Bumped by every cover replacement; only the latest one is applied.
 let coverGen = 0;
+// Bumped by every conversion start/stop; stale event handlers are ignored.
+let convertGen = 0;
+let unlistenConvert: (() => void)[] = [];
+const stopListening = () => {
+  unlistenConvert.forEach((f) => f());
+  unlistenConvert = [];
+};
 
 export const useBookStore = create<BookState>((set, get) => {
   const load = async (paths: string[]) => {
@@ -126,8 +193,11 @@ export const useBookStore = create<BookState>((set, get) => {
           }),
       );
       if (gen !== generation) return;
-      if (book) set({ ...initial, ...book, screen: 'editor' });
-      else set({ loading: false, emptyFolder: true });
+      if (book) {
+        convertGen++;
+        stopListening();
+        set({ ...initial, ...book, screen: 'editor' });
+      } else set({ loading: false, emptyFolder: true });
     } catch (error) {
       if (gen !== generation) return;
       set({
@@ -209,6 +279,122 @@ export const useBookStore = create<BookState>((set, get) => {
         return { chapters, removed: null };
       }),
 
+    setOutputPath: (outputPath) => set({ outputPath }),
+
+    chooseOutputFolder: async () => {
+      const current = get().outputPath;
+      if (!current) return;
+      try {
+        const next = await pickOutputFolder(current);
+        if (next)
+          set({
+            outputPath: next,
+            outputFolderManual: true,
+            createError: null,
+          });
+      } catch (createError) {
+        set({ createError });
+      }
+    },
+
+    requestCreate: async () => {
+      const s = get();
+      const { outputPath } = s;
+      if (!canCreateBook(s) || !outputPath) return;
+      const gen = generation;
+      set({ checking: true, createError: null });
+      try {
+        const check = await checkOutput(
+          outputPath,
+          totalDurationMs(s.chapters),
+          DEFAULT_PRESET,
+        );
+        if (gen !== generation) return;
+        set({ checking: false });
+        if (check.exists)
+          set({ overwritePrompt: { alternative: check.alternative } });
+        else await get().startConvert();
+      } catch (createError) {
+        if (gen === generation) set({ checking: false, createError });
+      }
+    },
+
+    startConvert: async (path, allowOverwrite = false) => {
+      const s = get();
+      const outputPath = path ?? s.outputPath;
+      if (!outputPath) return;
+      const gen = ++convertGen;
+      stopListening();
+      set({
+        screen: 'convert',
+        outputPath,
+        overwritePrompt: null,
+        percent: 0,
+        etaMs: null,
+        convertError: null,
+      });
+      const fail = (convertError: unknown) => {
+        stopListening();
+        // The file appeared after the check: ask again instead of failing.
+        if (
+          (convertError as { code?: string } | null)?.code === 'output_exists'
+        ) {
+          set({ screen: 'editor' });
+          void get().requestCreate();
+          return;
+        }
+        set({ screen: 'convertError', convertError });
+      };
+      try {
+        // Subscribe first so early events are not missed.
+        const fns = await Promise.all([
+          onConvertProgress((p) => {
+            if (gen === convertGen) set({ percent: p.percent, etaMs: p.etaMs });
+          }),
+          onConvertDone((done) => {
+            if (gen !== convertGen) return;
+            stopListening();
+            set({ screen: 'done', outputPath: done, percent: 100 });
+          }),
+          onConvertError((e) => {
+            if (gen === convertGen) fail(e);
+          }),
+        ]);
+        if (gen !== convertGen) {
+          fns.forEach((f) => f());
+          return;
+        }
+        unlistenConvert = fns;
+        await convert(
+          buildConvertJob(
+            s.chapters,
+            s.metadata,
+            s.cover,
+            outputPath,
+            DEFAULT_PRESET,
+            allowOverwrite,
+          ),
+        );
+      } catch (e) {
+        if (gen === convertGen) fail(e);
+      }
+    },
+
+    cancelOverwrite: () => set({ overwritePrompt: null }),
+
+    cancelConversion: async () => {
+      convertGen++;
+      stopListening();
+      set({ screen: 'editor', percent: 0, etaMs: null });
+      try {
+        await cancelConvert();
+      } catch {
+        // Nothing left to cancel.
+      }
+    },
+
+    backToEditor: () => set({ screen: 'editor', convertError: null }),
+
     dismissRemoved: () => set({ removed: null }),
 
     renameChapter: (id, title) => {
@@ -259,6 +445,8 @@ export const useBookStore = create<BookState>((set, get) => {
 
     reset: () => {
       generation++;
+      convertGen++;
+      stopListening();
       pendingAnswer?.('cancel');
       pendingAnswer = null;
       set({ ...initial });

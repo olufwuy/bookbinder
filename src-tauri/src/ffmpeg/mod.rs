@@ -1,3 +1,7 @@
+pub mod chapters;
+pub mod concat;
+pub mod pipeline;
+
 use crate::error::AppError;
 use std::time::Duration;
 use tauri::{AppHandle, Runtime};

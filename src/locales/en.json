@@ -13,7 +13,18 @@
     "probe_failed": "This file could not be read. Remove it from the book.",
     "probe_no_duration": "Could not determine the length of this file. Remove it from the book.",
     "cover_load_failed": "The cover could not be loaded.",
-    "unknown": "Something went wrong."
+    "unknown": "Something went wrong.",
+    "output_not_writable": "The book cannot be saved to this folder. Please choose another folder.",
+    "not_enough_space": "There is not enough free space to save the book. Free up some space or choose another folder.",
+    "convert_busy": "Another book is already being created. Please wait for it to finish.",
+    "convert_failed": "The book could not be created.",
+    "cover_prepare_failed": "The cover could not be prepared. Replace it with another image.",
+    "invalid_job": "The book could not be prepared. Try opening the folder again.",
+    "temp_dir_failed": "Could not prepare temporary files. Check that the disk has free space.",
+    "temp_write_failed": "Could not prepare temporary files. Check that the disk has free space.",
+    "output_rename_failed": "The book was created but could not be saved under its final name.",
+    "output_exists": "The file appeared in the meantime.",
+    "reveal_failed": "Could not open the folder."
   },
   "common": {
     "yes": "Yes",
@@ -82,6 +93,31 @@
       "movedTo": "{{title}} moved to position {{position}} of {{total}}.",
       "dropped": "{{title}} dropped at position {{position}} of {{total}}.",
       "cancelled": "Move cancelled. {{title}} returned to its position."
+    },
+    "saveTo": "Save to",
+    "change": "Change",
+    "chooseOtherFolder": "Choose another folder",
+    "exists": {
+      "title": "A file with this name already exists",
+      "overwrite": "Replace",
+      "saveAs": "Save as “{{name}}”"
     }
+  },
+  "convert": {
+    "title": "Creating the audiobook…",
+    "estimating": "Estimating the time…",
+    "eta": "About {{time}} left",
+    "failed": "The book could not be created",
+    "copyDetails": "Copy details",
+    "copied": "Copied",
+    "backToBook": "Back to the book",
+    "stopQuestion": "Stop creating the book?",
+    "stopAndClose": "Stop and close",
+    "keepGoing": "Continue"
+  },
+  "done": {
+    "title": "The book is ready",
+    "showMac": "Show in Finder",
+    "showWin": "Show in Explorer"
   }
 }

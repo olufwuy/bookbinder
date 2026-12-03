@@ -13,7 +13,18 @@
     "probe_failed": "Te datoteke ni bilo mogoče prebrati. Odstranite jo iz knjige.",
     "probe_no_duration": "Dolžine te datoteke ni bilo mogoče ugotoviti. Odstranite jo iz knjige.",
     "cover_load_failed": "Naslovnice ni bilo mogoče naložiti.",
-    "unknown": "Nekaj je šlo narobe."
+    "unknown": "Nekaj je šlo narobe.",
+    "output_not_writable": "Knjige ni mogoče shraniti v to mapo. Izberite drugo mapo.",
+    "not_enough_space": "Za shranjevanje knjige ni dovolj prostora. Sprostite prostor ali izberite drugo mapo.",
+    "convert_busy": "Druga knjiga že nastaja. Počakajte, da bo končana.",
+    "convert_failed": "Knjige ni bilo mogoče ustvariti.",
+    "cover_prepare_failed": "Naslovnice ni bilo mogoče pripraviti. Zamenjajte jo z drugo sliko.",
+    "invalid_job": "Knjige ni bilo mogoče pripraviti. Poskusite znova odpreti mapo.",
+    "temp_dir_failed": "Začasnih datotek ni bilo mogoče pripraviti. Preverite, ali je na disku dovolj prostora.",
+    "temp_write_failed": "Začasnih datotek ni bilo mogoče pripraviti. Preverite, ali je na disku dovolj prostora.",
+    "output_rename_failed": "Knjiga je bila ustvarjena, vendar je ni bilo mogoče shraniti pod končnim imenom.",
+    "output_exists": "Datoteka s tem imenom je medtem nastala.",
+    "reveal_failed": "Mape ni bilo mogoče odpreti."
   },
   "common": {
     "yes": "Da",
@@ -86,6 +97,31 @@
       "movedTo": "{{title}} premaknjeno na položaj {{position}} od {{total}}.",
       "dropped": "{{title}} spuščeno na položaj {{position}} od {{total}}.",
       "cancelled": "Premik preklican. {{title}} vrnjen na prvotni položaj."
+    },
+    "saveTo": "Shrani v",
+    "change": "Spremeni",
+    "chooseOtherFolder": "Izberi drugo mapo",
+    "exists": {
+      "title": "Datoteka s tem imenom že obstaja",
+      "overwrite": "Zamenjaj",
+      "saveAs": "Shrani kot “{{name}}”"
     }
+  },
+  "convert": {
+    "title": "Ustvarjamo zvočno knjigo…",
+    "estimating": "Ocenjujemo čas…",
+    "eta": "Še približno {{time}}",
+    "failed": "Knjige ni bilo mogoče ustvariti",
+    "copyDetails": "Kopiraj podrobnosti",
+    "copied": "Kopirano",
+    "backToBook": "Nazaj na knjigo",
+    "stopQuestion": "Ustavim ustvarjanje knjige?",
+    "stopAndClose": "Ustavi in zapri",
+    "keepGoing": "Nadaljuj"
+  },
+  "done": {
+    "title": "Knjiga je pripravljena",
+    "showMac": "Pokaži v Finderju",
+    "showWin": "Pokaži v Raziskovalcu"
   }
 }
