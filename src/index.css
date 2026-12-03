@@ -1,0 +1,23 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --c-bg: 248 248 250;
+  --c-surface: 255 255 255;
+  --c-fg: 28 28 30;
+  --c-muted: 110 110 118;
+  /* indigo-500: ≥3:1 on both themes (large text / UI only); small text uses fg */
+  --c-accent: 99 102 241;
+}
+
+.dark {
+  --c-bg: 24 24 27;
+  --c-surface: 39 39 42;
+  --c-fg: 244 244 245;
+  --c-muted: 161 161 170;
+}
+
+body {
+  @apply bg-bg font-sans text-fg antialiased;
+}

@@ -1,0 +1,8 @@
+node_modules
+dist
+src-tauri
+docs
+.claude
+graphify-out
+package-lock.json
+CLAUDE.md
