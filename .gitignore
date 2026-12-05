@@ -20,3 +20,4 @@ src-tauri/gen/schemas
 *.sw?
 
 graphify-out/
+src-tauri/target.nosync
