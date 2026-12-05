@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import ImportStatus from '../../components/ImportStatus';
 import { errorMessage, isAppError } from '../../lib/errors';
@@ -12,6 +11,7 @@ import CoverPanel from './CoverPanel';
 import MetadataForm from './MetadataForm';
 import OutputRow from './OutputRow';
 import OverwriteModal from './OverwriteModal';
+import SettingsButton from '../settings/SettingsButton';
 import UndoToast from './UndoToast';
 import UnsupportedBanner from './UnsupportedBanner';
 
@@ -28,35 +28,21 @@ function EditorScreen({ coverDrop }: { coverDrop: boolean }) {
   const chooseFolder = useBookStore((s) => s.chooseOutputFolder);
   const err = createError ? errorMessage(createError, t) : null;
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const s = useBookStore.getState();
-      if (
-        e.key !== 'Enter' ||
-        !(e.metaKey || e.ctrlKey) ||
-        s.subfolderPrompt ||
-        s.confirmPaths !== null ||
-        s.overwritePrompt !== null
-      )
-        return;
-      e.preventDefault();
-      void s.requestCreate();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
   return (
     <div className="flex h-screen flex-col px-6 py-4">
       <header className="mb-3 flex items-center justify-between">
         <h1 className="text-xl font-semibold text-accent">{t('app.name')}</h1>
-        <button
-          type="button"
-          className="btn-secondary"
-          disabled={loading}
-          onClick={reset}
-        >
-          {t('editor.newBook')}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={loading}
+            onClick={reset}
+          >
+            {t('editor.newBook')}
+          </button>
+          <SettingsButton />
+        </div>
       </header>
       <div
         aria-live="polite"

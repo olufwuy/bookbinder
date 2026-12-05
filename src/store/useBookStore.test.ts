@@ -6,6 +6,8 @@ import {
   type LoadedBook,
 } from '../features/import/loadBook';
 import { loadCover } from '../lib/api';
+import { DEFAULT_SETTINGS } from '../lib/settings';
+import { useSettingsStore } from './useSettingsStore';
 import { hasBrokenFiles, totalDurationMs, useBookStore } from './useBookStore';
 
 vi.mock('../lib/api', () => ({ loadCover: vi.fn() }));
@@ -23,6 +25,8 @@ const ch = (durationMs: number | null, broken = false): Chapter => ({
     path: 'p',
     durationMs,
     hasEmbeddedCover: false,
+    bitrateKbps: null,
+    channels: null,
     tags: {} as never,
     error: broken ? { code: 'probe_failed', detail: '' } : null,
   },
@@ -48,6 +52,7 @@ describe('store loading', () => {
     cover: { kind: 'none' },
     coverPreview: null,
     unsupported: [],
+    sort: { kind: 'natural', direction: 'asc' },
   });
   beforeEach(() => {
     vi.resetAllMocks();
@@ -106,6 +111,37 @@ describe('store loading', () => {
     expect(s.chapters).toHaveLength(1);
     expect(s.error).toBeTruthy();
     expect(s.confirmPaths).toBeNull();
+  });
+});
+
+describe('settings at load', () => {
+  it('passes the import settings to loadBook and takes the sort from the book', async () => {
+    vi.resetAllMocks();
+    useBookStore.getState().reset();
+    useSettingsStore.setState({
+      ...DEFAULT_SETTINGS,
+      includeSubfolders: 'always',
+      chapterTitles: 'numbered',
+      defaultSort: 'duration',
+    });
+    vi.mocked(loadBook).mockResolvedValue({
+      sourceFolder: '/b',
+      chapters: [ch(1)],
+      metadata: { ...useBookStore.getState().metadata },
+      cover: { kind: 'none' },
+      coverPreview: null,
+      unsupported: [],
+      sort: { kind: 'duration', direction: 'asc' },
+    });
+    await useBookStore.getState().openPaths(['/b']);
+    const opts = vi.mocked(loadBook).mock.calls[0][2];
+    expect(opts).toMatchObject({
+      includeSubfolders: 'always',
+      chapterTitles: 'numbered',
+      defaultSort: 'duration',
+    });
+    expect(useBookStore.getState().sort.kind).toBe('duration');
+    useSettingsStore.setState({ ...DEFAULT_SETTINGS });
   });
 });
 

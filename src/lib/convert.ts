@@ -1,7 +1,8 @@
 import { basename, dirname, join } from '@tauri-apps/api/path';
 import { open } from '@tauri-apps/plugin-dialog';
 import type { Chapter } from '../features/import/loadBook';
-import type { ConvertJob, Cover, Preset } from './api';
+import type { ConvertJob, Cover } from './api';
+import type { AudioParams } from './settings';
 import type { BookMetadata } from './metadata';
 
 export function buildConvertJob(
@@ -9,7 +10,7 @@ export function buildConvertJob(
   metadata: BookMetadata,
   cover: Cover,
   outputPath: string,
-  preset: Preset,
+  audio: AudioParams,
   allowOverwrite = false,
 ): ConvertJob {
   return {
@@ -21,7 +22,7 @@ export function buildConvertJob(
     metadata: { ...metadata },
     cover,
     outputPath,
-    preset,
+    ...audio,
     allowOverwrite,
   };
 }

@@ -1,32 +1,10 @@
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::ffi::OsString;
 use std::path::Path;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Preset {
-    Compact,
-    Standard,
-    High,
-}
-
-impl Preset {
-    pub fn bitrate_kbps(self) -> u64 {
-        match self {
-            Preset::Compact => 48,
-            Preset::Standard => 64,
-            Preset::High => 128,
-        }
-    }
-
-    pub fn channels(self) -> u8 {
-        if self == Preset::High { 2 } else { 1 }
-    }
-}
-
 /// Оценка размера результата с запасом 10% (Design Doc 11), в байтах.
-pub fn required_bytes(preset: Preset, total_ms: u64) -> u64 {
-    (preset.bitrate_kbps() * 125 * total_ms / 1000) * 11 / 10
+pub fn required_bytes(bitrate_kbps: u64, total_ms: u64) -> u64 {
+    (bitrate_kbps * 125 * total_ms / 1000) * 11 / 10
 }
 
 /// Аргументы подготовки `cover.jpg` (до 1400 px, один кадр).
@@ -61,7 +39,8 @@ pub struct EncodeArgs<'a> {
     pub chapters_txt: &'a Path,
     pub cover: Option<&'a Path>,
     pub codec: &'a str,
-    pub preset: Preset,
+    pub bitrate_kbps: u32,
+    pub channels: u8,
     pub output: &'a Path,
 }
 
@@ -83,8 +62,8 @@ pub fn build_args(a: &EncodeArgs) -> Vec<OsString> {
     }
     v.extend(["-map_metadata", "1", "-map_chapters", "1", "-c:a"].map(OsString::from));
     v.push(a.codec.into());
-    v.extend(["-b:a".to_owned(), format!("{}k", a.preset.bitrate_kbps())].map(OsString::from));
-    v.extend(["-ac".to_owned(), a.preset.channels().to_string()].map(OsString::from));
+    v.extend(["-b:a".to_owned(), format!("{}k", a.bitrate_kbps)].map(OsString::from));
+    v.extend(["-ac".to_owned(), a.channels.to_string()].map(OsString::from));
     if a.cover.is_some() {
         v.extend(["-c:v", "mjpeg", "-disposition:v", "attached_pic"].map(OsString::from));
     }
@@ -158,13 +137,14 @@ mod tests {
         v.iter().map(|s| s.to_string_lossy().into_owned()).collect()
     }
 
-    fn args(cover: Option<&Path>, preset: Preset) -> Vec<String> {
+    fn args(cover: Option<&Path>, bitrate_kbps: u32, channels: u8) -> Vec<String> {
         strs(&build_args(&EncodeArgs {
             files_txt: Path::new("/t/files.txt"),
             chapters_txt: Path::new("/t/chapters.txt"),
             cover,
             codec: "aac",
-            preset,
+            bitrate_kbps,
+            channels,
             output: Path::new("/o/Книга.m4b.part"),
         }))
     }
@@ -175,7 +155,7 @@ mod tests {
 
     #[test]
     fn args_without_cover() {
-        let a = args(None, Preset::Standard);
+        let a = args(None, 64, 1);
         assert!(has_seq(
             &a,
             &["-f", "concat", "-safe", "0", "-i", "/t/files.txt"]
@@ -195,7 +175,7 @@ mod tests {
 
     #[test]
     fn args_with_cover_and_presets() {
-        let a = args(Some(Path::new("/t/cover.jpg")), Preset::High);
+        let a = args(Some(Path::new("/t/cover.jpg")), 128, 2);
         assert!(has_seq(
             &a,
             &["-i", "/t/chapters.txt", "-i", "/t/cover.jpg"]
@@ -206,23 +186,13 @@ mod tests {
             &a,
             &["-c:v", "mjpeg", "-disposition:v", "attached_pic"]
         ));
-        assert!(has_seq(
-            &args(None, Preset::Compact),
-            &["-b:a", "48k", "-ac", "1"]
-        ));
+        assert!(has_seq(&args(None, 48, 1), &["-b:a", "48k", "-ac", "1"]));
     }
 
     #[test]
-    fn preset_serde_and_size() {
-        assert_eq!(
-            serde_json::from_str::<Preset>("\"high\"").unwrap(),
-            Preset::High
-        );
+    fn size_estimate() {
         // 1 час, 64 кбит/с = 28.8 МБ, +10%
-        assert_eq!(
-            required_bytes(Preset::Standard, 3_600_000),
-            28_800_000 * 11 / 10
-        );
+        assert_eq!(required_bytes(64, 3_600_000), 28_800_000 * 11 / 10);
     }
 
     #[test]
@@ -382,7 +352,8 @@ mod tests {
                 chapters_txt: &chapters_txt,
                 cover: Some(&cover),
                 codec,
-                preset: Preset::Standard,
+                bitrate_kbps: 64,
+                channels: 1,
                 output: &output,
             }))
             .output()

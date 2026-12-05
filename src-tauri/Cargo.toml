@@ -30,6 +30,8 @@ base64 = "0.23.1"
 fs4 = "1.1.1"
 tauri-plugin-opener = "2.7.3"
 tempfile = "3.27.0"
+tauri-plugin-store = "2.5.1"
+tauri-plugin-window-state = "2.5.1"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

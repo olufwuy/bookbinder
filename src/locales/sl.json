@@ -100,12 +100,15 @@
     },
     "saveTo": "Shrani v",
     "change": "Spremeni",
+    "outputFolderFallback": "Mapa iz nastavitev ni na voljo, knjiga bo shranjena ob izvorni mapi",
     "chooseOtherFolder": "Izberi drugo mapo",
     "exists": {
       "title": "Datoteka s tem imenom že obstaja",
       "overwrite": "Zamenjaj",
       "saveAs": "Shrani kot “{{name}}”"
-    }
+    },
+    "chapterNumbered": "Poglavje {{n}}",
+    "settings": "Nastavitve"
   },
   "convert": {
     "title": "Ustvarjamo zvočno knjigo…",
@@ -123,5 +126,78 @@
     "title": "Knjiga je pripravljena",
     "showMac": "Pokaži v Finderju",
     "showWin": "Pokaži v Raziskovalcu"
+  },
+  "settings": {
+    "title": "Nastavitve",
+    "back": "Nazaj",
+    "reset": "Ponastavi nastavitve",
+    "resetQuestion": "Ponastavim vse nastavitve na privzete vrednosti?",
+    "resetConfirm": "Ponastavi",
+    "language": {
+      "label": "Jezik",
+      "system": "Kot v sistemu"
+    },
+    "theme": {
+      "label": "Tema",
+      "system": "Kot v sistemu",
+      "light": "Svetla",
+      "dark": "Temna"
+    },
+    "output": {
+      "label": "Mapa za pripravljene knjige",
+      "nextToSource": "Poleg izvorne mape",
+      "custom": "Izbrana mapa",
+      "choose": "Izberi…",
+      "none": "Mapa ni izbrana",
+      "dialogTitle": "Izberite mapo za pripravljene knjige"
+    },
+    "template": {
+      "label": "Predloga imena datoteke",
+      "hint": "Uporabite {author} in {title}. Končnica .m4b se doda samodejno.",
+      "example": "Primer: {{name}}",
+      "exampleAuthor": "Ivan Cankar",
+      "exampleTitle": "Hlapec Jernej in njegova pravica"
+    },
+    "quality": {
+      "label": "Kakovost zvoka",
+      "compact": "Stisnjeno",
+      "compactHint": "48 kb/s, mono. Za govor, najmanjša velikost.",
+      "standard": "Standardno",
+      "standardHint": "64 kb/s, mono. Najboljše za glas.",
+      "high": "Visoko",
+      "highHint": "128 kb/s, stereo. Za glasbo in radijske igre.",
+      "source": "Kot v izvornih datotekah",
+      "sourceHint": "Bitna hitrost in kanali izvornih datotek, vendar ne več kot 192 kb/s."
+    },
+    "chapterTitles": {
+      "label": "Naslovi poglavij",
+      "id3": "Naslov iz ID3",
+      "filename": "Ime datoteke",
+      "numbered": "“Poglavje N”"
+    },
+    "defaultSort": {
+      "label": "Privzeto razvrščanje"
+    },
+    "subfolders": {
+      "label": "Vključi podmape",
+      "ask": "Vprašaj",
+      "always": "Vedno",
+      "never": "Nikoli"
+    },
+    "afterFinish": {
+      "label": "Ko je knjiga pripravljena",
+      "nothing": "Nič",
+      "openFolder": "Odpri mapo",
+      "sound": "Predvajaj zvok"
+    },
+    "preventSleep": {
+      "label": "Ne dovoli, da računalnik med ustvarjanjem knjige zaspi"
+    },
+    "about": {
+      "label": "O programu",
+      "version": "Različica {{version}}",
+      "ffmpeg": "Uporablja FFmpeg pod licenco LGPL v2.1.",
+      "license": "Bookbinder je objavljen pod licenco MIT."
+    }
   }
 }

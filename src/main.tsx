@@ -3,9 +3,12 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import './i18n';
 import './index.css';
-import { followSystemTheme } from './lib/theme';
+import { applyTheme } from './lib/theme';
+import { useSettingsStore } from './store/useSettingsStore';
 
-followSystemTheme();
+// Defaults first (no flash); the saved theme and language apply once loaded.
+applyTheme('system');
+void useSettingsStore.getState().init();
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>

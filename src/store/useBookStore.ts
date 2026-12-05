@@ -7,7 +7,6 @@ import {
   type SubfolderAnswer,
 } from '../features/import/loadBook';
 import {
-  DEFAULT_PRESET,
   cancelConvert,
   checkOutput,
   convert,
@@ -17,13 +16,17 @@ import {
   onConvertProgress,
   type Cover,
 } from '../lib/api';
+import i18n from '../i18n';
 import { buildConvertJob, pickOutputFolder } from '../lib/convert';
+import { runAfterFinish, unlockAudio } from '../lib/finish';
+import { resolveAudio } from '../lib/settings';
 import {
   sortChapters,
   type SortKind,
   type SortState,
 } from '../lib/sortChapters';
 import type { BookMetadata } from '../lib/metadata';
+import { currentSettings } from './useSettingsStore';
 
 export type { Chapter };
 
@@ -58,6 +61,13 @@ export const canCreateBook = (s: {
   s.chapters.length > 0 &&
   !hasBrokenFiles(s.chapters);
 
+/** Bitrate and channels from the quality setting; `source` looks at the readable files. */
+export const audioFor = (chapters: Chapter[]) =>
+  resolveAudio(
+    currentSettings().quality,
+    chapters.flatMap((c) => (c.probe && !c.probe.error ? [c.probe] : [])),
+  );
+
 export const hasBrokenFiles = (chapters: Chapter[]): boolean =>
   chapters.some((c) => c.probe?.error);
 
@@ -71,6 +81,10 @@ export interface RemovedChapter {
 }
 
 interface BookState {
+  /** Settings screen is shown over the current screen (never during conversion). */
+  settingsOpen: boolean;
+  openSettings: () => void;
+  closeSettings: () => void;
   screen: 'start' | 'editor' | 'convert' | 'done' | 'convertError';
   sourceFolder: string | null;
   chapters: Chapter[];
@@ -184,6 +198,7 @@ export const useBookStore = create<BookState>((set, get) => {
       confirmPaths: null,
     });
     try {
+      const settings = currentSettings();
       const book = await loadBook(
         paths,
         () =>
@@ -191,6 +206,12 @@ export const useBookStore = create<BookState>((set, get) => {
             pendingAnswer = resolve;
             set({ subfolderPrompt: true });
           }),
+        {
+          includeSubfolders: settings.includeSubfolders,
+          chapterTitles: settings.chapterTitles,
+          defaultSort: settings.defaultSort,
+          chapterLabel: (n) => i18n.t('editor.chapterNumbered', { n }),
+        },
       );
       if (gen !== generation) return;
       if (book) {
@@ -210,6 +231,14 @@ export const useBookStore = create<BookState>((set, get) => {
 
   return {
     ...initial,
+    settingsOpen: false,
+
+    openSettings: () => {
+      const { screen } = get();
+      if (screen !== 'convert') set({ settingsOpen: true });
+    },
+
+    closeSettings: () => set({ settingsOpen: false }),
 
     openPaths: async (paths) => {
       if (get().loading || paths.length === 0) return;
@@ -301,13 +330,14 @@ export const useBookStore = create<BookState>((set, get) => {
       const s = get();
       const { outputPath } = s;
       if (!canCreateBook(s) || !outputPath) return;
+      if (currentSettings().afterFinish === 'sound') unlockAudio();
       const gen = generation;
       set({ checking: true, createError: null });
       try {
         const check = await checkOutput(
           outputPath,
           totalDurationMs(s.chapters),
-          DEFAULT_PRESET,
+          audioFor(s.chapters).bitrateKbps,
         );
         if (gen !== generation) return;
         set({ checking: false });
@@ -355,6 +385,7 @@ export const useBookStore = create<BookState>((set, get) => {
             if (gen !== convertGen) return;
             stopListening();
             set({ screen: 'done', outputPath: done, percent: 100 });
+            runAfterFinish(currentSettings().afterFinish, done);
           }),
           onConvertError((e) => {
             if (gen === convertGen) fail(e);
@@ -371,7 +402,7 @@ export const useBookStore = create<BookState>((set, get) => {
             s.metadata,
             s.cover,
             outputPath,
-            DEFAULT_PRESET,
+            audioFor(s.chapters),
             allowOverwrite,
           ),
         );

@@ -24,6 +24,8 @@ const ch = (
     path: relPath,
     durationMs: o.dur === undefined ? 1000 : o.dur,
     hasEmbeddedCover: false,
+    bitrateKbps: null,
+    channels: null,
     tags: { track: o.track ?? null } as never,
     error: o.broken ? { code: 'probe_failed', detail: '' } : null,
   },

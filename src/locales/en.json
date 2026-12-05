@@ -96,12 +96,15 @@
     },
     "saveTo": "Save to",
     "change": "Change",
+    "outputFolderFallback": "The folder from settings is unavailable; the book will be saved next to the source folder",
     "chooseOtherFolder": "Choose another folder",
     "exists": {
       "title": "A file with this name already exists",
       "overwrite": "Replace",
       "saveAs": "Save as “{{name}}”"
-    }
+    },
+    "chapterNumbered": "Chapter {{n}}",
+    "settings": "Settings"
   },
   "convert": {
     "title": "Creating the audiobook…",
@@ -119,5 +122,78 @@
     "title": "The book is ready",
     "showMac": "Show in Finder",
     "showWin": "Show in Explorer"
+  },
+  "settings": {
+    "title": "Settings",
+    "back": "Back",
+    "reset": "Reset settings",
+    "resetQuestion": "Reset all settings to their defaults?",
+    "resetConfirm": "Reset",
+    "language": {
+      "label": "Language",
+      "system": "System default"
+    },
+    "theme": {
+      "label": "Theme",
+      "system": "Same as system",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "output": {
+      "label": "Folder for finished books",
+      "nextToSource": "Next to the source folder",
+      "custom": "Chosen folder",
+      "choose": "Choose…",
+      "none": "No folder chosen",
+      "dialogTitle": "Choose a folder for finished books"
+    },
+    "template": {
+      "label": "File name template",
+      "hint": "Use {author} and {title}. The .m4b extension is added automatically.",
+      "example": "Example: {{name}}",
+      "exampleAuthor": "Author",
+      "exampleTitle": "Title"
+    },
+    "quality": {
+      "label": "Audio quality",
+      "compact": "Compact",
+      "compactHint": "48 kbit/s, mono. Speech, smallest size.",
+      "standard": "Standard",
+      "standardHint": "64 kbit/s, mono. Best for voice.",
+      "high": "High",
+      "highHint": "128 kbit/s, stereo. Music and radio plays.",
+      "source": "As in the source",
+      "sourceHint": "Bitrate and channels of the source files, but not more than 192 kbit/s."
+    },
+    "chapterTitles": {
+      "label": "Chapter titles",
+      "id3": "ID3 title",
+      "filename": "File name",
+      "numbered": "“Chapter N”"
+    },
+    "defaultSort": {
+      "label": "Default sorting"
+    },
+    "subfolders": {
+      "label": "Include subfolders",
+      "ask": "Ask",
+      "always": "Always",
+      "never": "Never"
+    },
+    "afterFinish": {
+      "label": "When the book is ready",
+      "nothing": "Do nothing",
+      "openFolder": "Open the folder",
+      "sound": "Play a sound"
+    },
+    "preventSleep": {
+      "label": "Keep the computer awake while creating a book"
+    },
+    "about": {
+      "label": "About",
+      "version": "Version {{version}}",
+      "ffmpeg": "Uses FFmpeg under the LGPL v2.1 license.",
+      "license": "Bookbinder is released under the MIT license."
+    }
   }
 }

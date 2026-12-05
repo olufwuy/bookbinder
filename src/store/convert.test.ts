@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../lib/api';
 import { buildConvertJob } from '../lib/convert';
+import { runAfterFinish } from '../lib/finish';
+import { DEFAULT_SETTINGS } from '../lib/settings';
+import { useSettingsStore } from './useSettingsStore';
 import { useBookStore } from './useBookStore';
 
 vi.mock('../lib/api', async (orig) => ({
@@ -15,6 +18,11 @@ vi.mock('../lib/api', async (orig) => ({
 vi.mock('../lib/convert', () => ({
   buildConvertJob: vi.fn(() => ({ job: true })),
   pickOutputFolder: vi.fn(),
+}));
+
+vi.mock('../lib/finish', () => ({
+  runAfterFinish: vi.fn(),
+  unlockAudio: vi.fn(),
 }));
 
 const handlers: {
@@ -42,6 +50,7 @@ const editorWithBook = () =>
 beforeEach(() => {
   vi.resetAllMocks();
   useBookStore.getState().reset();
+  useSettingsStore.setState({ ...DEFAULT_SETTINGS });
   vi.mocked(api.onConvertProgress).mockImplementation(async (cb) => {
     handlers.progress = cb;
     return unlisten;
@@ -194,4 +203,43 @@ describe('conversion flow', () => {
     );
     expect(useBookStore.getState().screen).toBe('editor');
   });
+});
+
+describe('settings applied to the conversion', () => {
+  it('quality goes to check_output and the job', async () => {
+    useSettingsStore.setState({ quality: 'high' });
+    editorWithBook();
+    vi.mocked(api.checkOutput).mockResolvedValue({
+      exists: false,
+      alternative: '',
+    });
+    await useBookStore.getState().requestCreate();
+    expect(api.checkOutput).toHaveBeenCalledWith('/out/A - T.m4b', 1000, 128);
+    expect(buildConvertJob).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      '/out/A - T.m4b',
+      { bitrateKbps: 128, channels: 2 },
+      false,
+    );
+  });
+
+  it.each(['nothing', 'openFolder', 'sound'] as const)(
+    'afterFinish=%s runs the action with the final path',
+    async (afterFinish) => {
+      useSettingsStore.setState({ afterFinish });
+      editorWithBook();
+      vi.mocked(api.checkOutput).mockResolvedValue({
+        exists: false,
+        alternative: '',
+      });
+      await useBookStore.getState().requestCreate();
+      handlers.done?.('/out/final.m4b');
+      expect(runAfterFinish).toHaveBeenCalledWith(
+        afterFinish,
+        '/out/final.m4b',
+      );
+    },
+  );
 });

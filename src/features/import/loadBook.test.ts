@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../../lib/api';
-import { ImportCancelled, loadBook } from './loadBook';
+import { ImportCancelled, loadBook, type LoadOptions } from './loadBook';
 
 vi.mock('@tauri-apps/api/path', () => ({
   basename: (p: string) => Promise.resolve(p.split('/').filter(Boolean).pop()),
@@ -38,6 +38,8 @@ const probe = (path: string): api.ProbeResult => ({
   durationMs: 1000,
   tags,
   hasEmbeddedCover: true,
+  bitrateKbps: null,
+  channels: null,
   error: null,
 });
 
@@ -140,5 +142,65 @@ describe('loadBook', () => {
       code: 'folder_read_failed',
       detail: '',
     });
+  });
+
+  const opts = (over: Partial<LoadOptions> = {}): LoadOptions => ({
+    includeSubfolders: 'ask',
+    chapterTitles: 'filename',
+    defaultSort: 'natural',
+    chapterLabel: (n) => `Глава ${n}`,
+    ...over,
+  });
+
+  it('subfolders "always" scans with them at once, without asking', async () => {
+    vi.mocked(api.scanFolder).mockResolvedValue(
+      scanRes({ hasSubfolders: true }),
+    );
+    const ask = vi.fn();
+    await loadBook(['/b'], ask, opts({ includeSubfolders: 'always' }));
+    expect(api.scanFolder).toHaveBeenCalledTimes(1);
+    expect(api.scanFolder).toHaveBeenCalledWith('/b', true);
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it('subfolders "never" scans without them and does not ask', async () => {
+    vi.mocked(api.scanFolder).mockResolvedValue(
+      scanRes({ hasSubfolders: true }),
+    );
+    const ask = vi.fn();
+    await loadBook(['/b'], ask, opts({ includeSubfolders: 'never' }));
+    expect(api.scanFolder).toHaveBeenCalledTimes(1);
+    expect(api.scanFolder).toHaveBeenCalledWith('/b', false);
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it('chapter titles follow the mode', async () => {
+    vi.mocked(api.scanFolder).mockResolvedValue(scanRes());
+    const titles = async (chapterTitles: LoadOptions['chapterTitles']) =>
+      (await loadBook(['/b'], vi.fn(), opts({ chapterTitles })))?.chapters.map(
+        (c) => c.title,
+      );
+    expect(await titles('id3')).toEqual(['T1', 'T1']);
+    expect(await titles('numbered')).toEqual(['Глава 1', 'Глава 2']);
+  });
+
+  it('default sort orders the chapters and is stored; titles follow the final order', async () => {
+    vi.mocked(api.scanFolder).mockResolvedValue(scanRes());
+    const book = await loadBook(
+      ['/b'],
+      vi.fn(),
+      opts({ defaultSort: 'name', chapterTitles: 'numbered' }),
+    );
+    expect(book?.sort).toEqual({ kind: 'name', direction: 'asc' });
+    const rev = scanRes({
+      audio: [audio('b.mp3'), audio('a.mp3')],
+    });
+    vi.mocked(api.scanFolder).mockResolvedValue(rev);
+    const sorted = await loadBook(
+      ['/b'],
+      vi.fn(),
+      opts({ defaultSort: 'name', chapterTitles: 'filename' }),
+    );
+    expect(sorted?.chapters.map((c) => c.title)).toEqual(['a', 'b']);
   });
 });

@@ -3,7 +3,7 @@ use crate::error::AppError;
 use crate::ffmpeg::chapters::{ChapterInput, Metadata, ffmetadata};
 use crate::ffmpeg::concat::files_txt;
 use crate::ffmpeg::pipeline::{
-    EncodeArgs, Preset, ProgressLine, build_args, cover_prepare_args, encoders_have_aac_at,
+    EncodeArgs, ProgressLine, build_args, cover_prepare_args, encoders_have_aac_at,
     parse_progress_line, progress_payload, required_bytes,
 };
 use crate::ffmpeg::{ChildGuard, ffmpeg_command, run_with_timeout};
@@ -17,7 +17,6 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_shell::process::CommandEvent;
 
-const NAME_TEMPLATE: &str = "{author} - {title}"; // станет настройкой в фазе 7
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(250);
 const STDERR_TAIL_LINES: usize = 200;
 
@@ -28,7 +27,8 @@ pub struct ConvertJob {
     pub metadata: Metadata,
     pub cover: Cover,
     pub output_path: String,
-    pub preset: Preset,
+    pub bitrate_kbps: u32,
+    pub channels: u8,
     pub allow_overwrite: bool,
 }
 
@@ -113,19 +113,36 @@ fn part_path(output: &Path) -> PathBuf {
 }
 
 #[tauri::command]
-pub fn suggest_output_path(source_folder: String, author: String, title: String) -> String {
-    let src = PathBuf::from(source_folder);
-    let parent = src.parent().map(Path::to_path_buf).unwrap_or(src);
-    parent
-        .join(render_file_name(NAME_TEMPLATE, &author, &title))
+pub fn suggest_output_path(
+    source_folder: String,
+    output_folder: Option<String>,
+    template: String,
+    author: String,
+    title: String,
+) -> Result<String, AppError> {
+    let dir = match output_folder {
+        Some(f) => {
+            let f = PathBuf::from(f);
+            if !f.is_absolute() {
+                return Err(invalid("output folder must be absolute"));
+            }
+            f
+        }
+        None => {
+            let src = PathBuf::from(source_folder);
+            src.parent().map(Path::to_path_buf).unwrap_or(src)
+        }
+    };
+    Ok(dir
+        .join(render_file_name(&template, &author, &title))
         .to_string_lossy()
-        .into_owned()
+        .into_owned())
 }
 
-fn check(path: &Path, total_ms: u64, preset: Preset) -> Result<OutputCheck, AppError> {
+fn check(path: &Path, total_ms: u64, bitrate_kbps: u32) -> Result<OutputCheck, AppError> {
     validate_output_path(path)?;
     let dir = path.parent().unwrap_or(path);
-    let need = required_bytes(preset, total_ms);
+    let need = required_bytes(u64::from(bitrate_kbps), total_ms);
     // Если свободное место определить нельзя, не блокируем пользователя.
     if let Ok(free) = fs4::available_space(dir)
         && free < need
@@ -145,9 +162,9 @@ fn check(path: &Path, total_ms: u64, preset: Preset) -> Result<OutputCheck, AppE
 pub fn check_output(
     path: String,
     total_duration_ms: u64,
-    preset: Preset,
+    bitrate_kbps: u32,
 ) -> Result<OutputCheck, AppError> {
-    check(Path::new(&path), total_duration_ms, preset)
+    check(Path::new(&path), total_duration_ms, bitrate_kbps)
 }
 
 fn invalid(d: impl Into<String>) -> AppError {
@@ -157,6 +174,12 @@ fn invalid(d: impl Into<String>) -> AppError {
 fn validate_job(job: &ConvertJob) -> Result<u64, AppError> {
     if job.chapters.is_empty() {
         return Err(invalid("no chapters"));
+    }
+    if !(16..=192).contains(&job.bitrate_kbps) {
+        return Err(invalid(format!("bad bitrate: {}", job.bitrate_kbps)));
+    }
+    if !matches!(job.channels, 1 | 2) {
+        return Err(invalid(format!("bad channels: {}", job.channels)));
     }
     let mut total = 0u64;
     for c in &job.chapters {
@@ -268,7 +291,7 @@ pub async fn convert(
 ) -> Result<(), AppError> {
     let total_ms = validate_job(&job)?;
     let output = PathBuf::from(&job.output_path);
-    check(&output, total_ms, job.preset)?;
+    check(&output, total_ms, job.bitrate_kbps)?;
     if !job.allow_overwrite && output.exists() {
         return Err(output_exists(&output));
     }
@@ -333,7 +356,8 @@ async fn start(
         chapters_txt: &prep.chapters,
         cover: prep.cover.as_deref(),
         codec,
-        preset: job.preset,
+        bitrate_kbps: job.bitrate_kbps,
+        channels: job.channels,
         output: part,
     });
     let (rx, child) = ffmpeg_command(app)?
@@ -477,7 +501,8 @@ mod tests {
             metadata: Metadata::default(),
             cover: Cover::None,
             output_path: "/o/a.m4b".into(),
-            preset: Preset::Standard,
+            bitrate_kbps: 64,
+            channels: 1,
             allow_overwrite: false,
         }
     }
@@ -494,6 +519,11 @@ mod tests {
             path: "x.png".into(),
         };
         assert!(validate_job(&j).is_err());
+        for (b, c) in [(15, 1), (193, 1), (64, 0), (64, 3)] {
+            let mut j = job(&["/a.mp3"], 5);
+            (j.bitrate_kbps, j.channels) = (b, c);
+            assert_eq!(validate_job(&j).unwrap_err().code, "invalid_job");
+        }
     }
 
     #[test]
@@ -501,10 +531,10 @@ mod tests {
         let j: ConvertJob = serde_json::from_str(
             r#"{"chapters":[{"path":"/a.mp3","durationMs":5,"title":"x"}],
             "metadata":{"title":"","author":"","narrator":"","year":"","genre":"","description":""},
-            "cover":{"kind":"none"},"outputPath":"/o.m4b","preset":"compact","allowOverwrite":true}"#,
+            "cover":{"kind":"none"},"outputPath":"/o.m4b","bitrateKbps":48,"channels":2,"allowOverwrite":true}"#,
         )
         .unwrap();
-        assert_eq!(j.preset, Preset::Compact);
+        assert_eq!((j.bitrate_kbps, j.channels), (48, 2));
         assert!(j.allow_overwrite);
     }
 
@@ -514,26 +544,37 @@ mod tests {
             part_path(Path::new("/o/К.m4b")),
             PathBuf::from("/o/К.m4b.part")
         );
-        assert_eq!(
-            PathBuf::from(suggest_output_path(
+        let s = |out: Option<&str>, t: &str| {
+            suggest_output_path(
                 "/lib/Книга".into(),
+                out.map(Into::into),
+                t.into(),
                 "А".into(),
-                "Б".into()
-            )),
+                "Б".into(),
+            )
+        };
+        let t = "{author} - {title}";
+        assert_eq!(
+            PathBuf::from(s(None, t).unwrap()),
             PathBuf::from("/lib/А - Б.m4b")
         );
+        assert_eq!(
+            PathBuf::from(s(Some("/out dir"), "{title}").unwrap()),
+            PathBuf::from("/out dir/Б.m4b")
+        );
+        assert_eq!(s(Some("rel"), t).unwrap_err().code, "invalid_job");
     }
 
     #[test]
     fn check_reports_exists_and_alternative() {
         let d = tempfile::tempdir().unwrap();
         let p = d.path().join("a.m4b");
-        let c = check(&p, 1000, Preset::Standard).unwrap();
+        let c = check(&p, 1000, 64).unwrap();
         assert!(!c.exists);
         std::fs::write(&p, b"x").unwrap();
-        let c = check(&p, 1000, Preset::Standard).unwrap();
+        let c = check(&p, 1000, 64).unwrap();
         assert!(c.exists && c.alternative.ends_with("a (1).m4b"));
-        let e = check(&p, u64::MAX / 1_000_000, Preset::High).unwrap_err();
+        let e = check(&p, u64::MAX / 1_000_000, 128).unwrap_err();
         assert_eq!(e.code, "not_enough_space");
     }
 

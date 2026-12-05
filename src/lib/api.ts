@@ -40,6 +40,8 @@ export interface ProbeResult {
   durationMs: number | null;
   tags: Tags;
   hasEmbeddedCover: boolean;
+  bitrateKbps: number | null;
+  channels: number | null;
   error: AppError | null;
 }
 export type Cover =
@@ -65,10 +67,6 @@ export const pickCover = (
 export const loadCover = (cover: Cover) =>
   invoke<string | null>('load_cover', { cover });
 
-export type Preset = 'compact' | 'standard' | 'high';
-/** Quality preset; becomes a setting in phase 7. */
-export const DEFAULT_PRESET: Preset = 'standard';
-
 export interface ConvertJob {
   chapters: { path: string; durationMs: number; title: string }[];
   metadata: {
@@ -81,7 +79,8 @@ export interface ConvertJob {
   };
   cover: Cover;
   outputPath: string;
-  preset: Preset;
+  bitrateKbps: number;
+  channels: 1 | 2;
   allowOverwrite: boolean;
 }
 export interface OutputCheck {
@@ -96,15 +95,25 @@ export interface ConvertProgress {
 
 export const suggestOutputPath = (
   sourceFolder: string,
+  outputFolder: string | null,
+  template: string,
   author: string,
   title: string,
-) => invoke<string>('suggest_output_path', { sourceFolder, author, title });
+) =>
+  invoke<string>('suggest_output_path', {
+    sourceFolder,
+    outputFolder,
+    template,
+    author,
+    title,
+  });
 
 export const checkOutput = (
   path: string,
   totalDurationMs: number,
-  preset: Preset,
-) => invoke<OutputCheck>('check_output', { path, totalDurationMs, preset });
+  bitrateKbps: number,
+) =>
+  invoke<OutputCheck>('check_output', { path, totalDurationMs, bitrateKbps });
 
 export const convert = (job: ConvertJob) => invoke<void>('convert', { job });
 

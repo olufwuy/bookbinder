@@ -29,13 +29,24 @@ pub struct Tags {
 pub struct ProbeResult {
     pub path: String,
     pub duration_ms: Option<u64>,
+    pub bitrate_kbps: Option<u32>,
+    pub channels: Option<u32>,
     pub tags: Tags,
     pub has_embedded_cover: bool,
     pub error: Option<AppError>,
 }
 
-/// Разбор вывода ffprobe: (длительность мс если есть, теги, есть ли встроенная обложка).
-pub fn parse_probe_json(s: &str) -> Result<(Option<u64>, Tags, bool), String> {
+#[derive(Debug, Default, PartialEq)]
+pub struct Parsed {
+    pub duration_ms: Option<u64>,
+    pub bitrate_kbps: Option<u32>,
+    pub channels: Option<u32>,
+    pub tags: Tags,
+    pub has_cover: bool,
+}
+
+/// Разбор вывода ffprobe.
+pub fn parse_probe_json(s: &str) -> Result<Parsed, String> {
     let v: Value = serde_json::from_str(s).map_err(|e| e.to_string())?;
     let format = v.get("format").ok_or("no format section")?;
     let duration = format
@@ -47,6 +58,16 @@ pub fn parse_probe_json(s: &str) -> Result<(Option<u64>, Tags, bool), String> {
         })
         .filter(|d| d.is_finite() && *d >= 0.0)
         .map(|d| (d * 1000.0).round() as u64);
+
+    let bitrate_kbps = format
+        .get("bit_rate")
+        .and_then(|b| {
+            b.as_str()
+                .and_then(|s| s.parse::<f64>().ok())
+                .or_else(|| b.as_f64())
+        })
+        .filter(|b| b.is_finite() && *b > 0.0)
+        .map(|b| (b / 1000.0).round() as u32);
 
     let raw: HashMap<String, String> = format
         .get("tags")
@@ -89,30 +110,47 @@ pub fn parse_probe_json(s: &str) -> Result<(Option<u64>, Tags, bool), String> {
                     == Some(1)
         })
     });
-    Ok((duration, tags, has_cover))
+    let channels = streams
+        .and_then(|ss| {
+            ss.iter()
+                .find(|s| s.get("codec_type").and_then(Value::as_str) == Some("audio"))
+        })
+        .and_then(|s| s.get("channels")?.as_u64())
+        .and_then(|c| u32::try_from(c).ok());
+    Ok(Parsed {
+        duration_ms: duration,
+        bitrate_kbps,
+        channels,
+        tags,
+        has_cover,
+    })
 }
 
 async fn probe_one(app: AppHandle, path: String) -> ProbeResult {
     let mut r = ProbeResult {
         path: path.clone(),
         duration_ms: None,
+        bitrate_kbps: None,
+        channels: None,
         tags: Tags::default(),
         has_embedded_cover: false,
         error: None,
     };
     match run_probe(&app, &path).await {
-        Ok((Some(ms), tags, cover)) if ms > 0 => {
-            r.duration_ms = Some(ms);
-            r.tags = tags;
-            r.has_embedded_cover = cover;
-        }
-        Ok((_, tags, cover)) => {
-            r.tags = tags;
-            r.has_embedded_cover = cover;
-            r.error = Some(AppError::new(
-                "probe_no_duration",
-                "no duration in ffprobe output",
-            ));
+        Ok(p) => {
+            r.tags = p.tags;
+            r.has_embedded_cover = p.has_cover;
+            r.bitrate_kbps = p.bitrate_kbps;
+            r.channels = p.channels;
+            match p.duration_ms.filter(|ms| *ms > 0) {
+                Some(ms) => r.duration_ms = Some(ms),
+                None => {
+                    r.error = Some(AppError::new(
+                        "probe_no_duration",
+                        "no duration in ffprobe output",
+                    ));
+                }
+            }
         }
         Err(e) => r.error = Some(e),
     }
@@ -140,7 +178,7 @@ fn probe_failed(detail: impl Into<String>) -> AppError {
     AppError::new("probe_failed", detail)
 }
 
-async fn run_probe(app: &AppHandle, path: &str) -> Result<(Option<u64>, Tags, bool), AppError> {
+async fn run_probe(app: &AppHandle, path: &str) -> Result<Parsed, AppError> {
     let path = PathBuf::from(path);
     if !path.is_absolute() {
         return Err(probe_failed("path must be absolute"));
@@ -169,10 +207,16 @@ mod tests {
 
     #[test]
     fn normal() {
-        let j = r#"{"streams":[{"codec_type":"audio","disposition":{"attached_pic":0}}],
-          "format":{"duration":"123.4567","tags":{"title":"Глава 1","artist":"A","album_artist":"AA","album":"B","composer":"C","genre":"G","date":"2020","track":"3"}}}"#;
-        let (d, t, c) = parse_probe_json(j).unwrap();
-        assert_eq!(d, Some(123457));
+        let j = r#"{"streams":[{"codec_type":"audio","channels":2,"disposition":{"attached_pic":0}}],
+          "format":{"duration":"123.4567","bit_rate":"64012","tags":{"title":"Глава 1","artist":"A","album_artist":"AA","album":"B","composer":"C","genre":"G","date":"2020","track":"3"}}}"#;
+        let Parsed {
+            duration_ms: d,
+            bitrate_kbps: b,
+            channels: ch,
+            tags: t,
+            has_cover: c,
+        } = parse_probe_json(j).unwrap();
+        assert_eq!((d, b, ch), (Some(123457), Some(64), Some(2)));
         assert!(!c);
         assert_eq!(t.title.as_deref(), Some("Глава 1"));
         assert_eq!(t.album_artist.as_deref(), Some("AA"));
@@ -183,7 +227,7 @@ mod tests {
     #[test]
     fn uppercase_keys_and_track_total() {
         let j = r#"{"format":{"duration":"1","tags":{"TITLE":"T","ALBUM ARTIST":"X","YEAR":"1999","TRACK":"3/12"}}}"#;
-        let (_, t, _) = parse_probe_json(j).unwrap();
+        let t = parse_probe_json(j).unwrap().tags;
         assert_eq!(t.title.as_deref(), Some("T"));
         assert_eq!(t.album_artist.as_deref(), Some("X"));
         assert_eq!(t.year.as_deref(), Some("1999"));
@@ -192,14 +236,16 @@ mod tests {
 
     #[test]
     fn no_tags_and_no_duration() {
-        let (d, t, c) = parse_probe_json(r#"{"format":{}}"#).unwrap();
-        assert_eq!((d, t, c), (None, Tags::default(), false));
+        assert_eq!(
+            parse_probe_json(r#"{"format":{}}"#).unwrap(),
+            Parsed::default()
+        );
     }
 
     #[test]
     fn attached_pic() {
         let j = r#"{"streams":[{"codec_type":"audio"},{"codec_type":"video","disposition":{"attached_pic":1}}],"format":{"duration":"2.0"}}"#;
-        assert!(parse_probe_json(j).unwrap().2);
+        assert!(parse_probe_json(j).unwrap().has_cover);
     }
 
     #[test]
@@ -212,7 +258,7 @@ mod tests {
     fn year_first_four_digits() {
         let y = |v: &str| {
             let j = format!(r#"{{"format":{{"tags":{{"date":"{v}"}}}}}}"#);
-            parse_probe_json(&j).unwrap().1.year
+            parse_probe_json(&j).unwrap().tags.year
         };
         assert_eq!(y("2020-05-01T10:00").as_deref(), Some("2020"));
         assert_eq!(y(" 1999 ").as_deref(), Some("1999"));

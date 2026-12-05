@@ -18,6 +18,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { memo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errorMessage } from '../../lib/errors';
+import { focusAfterRemove } from '../../lib/focus';
 import { formatClock, splitHoursMinutes } from '../../lib/format';
 import type { SortKind } from '../../lib/sortChapters';
 import {
@@ -94,16 +95,8 @@ const Row = memo(function Row({
     setEditing(false);
     if (refocus) requestAnimationFrame(() => liRef.current?.focus());
   };
-  // Focus goes to the next row, else the previous one, else the Undo button.
   const removeAndFocus = () => {
-    const li = liRef.current;
-    const neighbour = (li?.nextElementSibling ??
-      li?.previousElementSibling) as HTMLElement | null;
-    if (neighbour) neighbour.focus();
-    else
-      requestAnimationFrame(() =>
-        document.querySelector<HTMLElement>('[data-undo]')?.focus(),
-      );
+    focusAfterRemove(liRef.current);
     remove(chapter.id);
   };
   const {

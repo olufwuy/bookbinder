@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errorMessage } from '../../lib/errors';
 import { useBookStore } from '../../store/useBookStore';
+import SettingsButton from '../settings/SettingsButton';
 
 function ConvertErrorScreen() {
   const { t } = useTranslation();
@@ -21,7 +22,10 @@ function ConvertErrorScreen() {
   };
 
   return (
-    <main className="flex h-screen flex-col items-center justify-center gap-5 px-6 text-center">
+    <main className="relative flex h-screen flex-col items-center justify-center gap-5 px-6 text-center">
+      <div className="absolute right-4 top-4">
+        <SettingsButton />
+      </div>
       <h1 className="text-2xl font-semibold">{t('convert.failed')}</h1>
       <p role="alert" className="max-w-xl text-red-700 dark:text-red-300">
         {message}

@@ -46,20 +46,54 @@ pub fn sanitize_stem(s: &str) -> String {
 /// Имя файла `.m4b` по шаблону с `{author}` и `{title}` (шаблон без расширения).
 pub fn render_file_name(template: &str, author: &str, title: &str) -> String {
     let (author, title) = (author.trim(), title.trim());
-    let stem = match (author.is_empty(), title.is_empty()) {
-        (true, true) => String::new(),
-        (true, false) => title.to_owned(),
-        (false, true) => author.to_owned(),
-        (false, false) => template
-            .replace("{author}", author)
-            .replace("{title}", title),
+    // Однопроходный разбор шаблона: (текст, это_значение_поля).
+    let mut parts: Vec<(&str, bool)> = Vec::new();
+    let mut rest = template;
+    while let Some((i, name, val)) = [("{author}", author), ("{title}", title)]
+        .iter()
+        .filter_map(|&(m, v)| rest.find(m).map(|i| (i, m, v)))
+        .min_by_key(|t| t.0)
+    {
+        if i > 0 {
+            parts.push((&rest[..i], false));
+        }
+        parts.push((val, true));
+        rest = &rest[i + name.len()..];
+    }
+    if !rest.is_empty() {
+        parts.push((rest, false));
+    }
+    // Пустое поле убирает соседний литерал-разделитель: " - Книга" -> "Книга".
+    let is_sep = |p: &(&str, bool)| {
+        !p.1 && p
+            .0
+            .chars()
+            .all(|c| c.is_whitespace() || "-–—_.,".contains(c))
     };
+    let mut keep = vec![true; parts.len()];
+    for i in 0..parts.len() {
+        if parts[i].1 && parts[i].0.is_empty() {
+            if i + 1 < parts.len() && keep[i + 1] && is_sep(&parts[i + 1]) {
+                keep[i + 1] = false;
+            } else if i > 0 && keep[i - 1] && is_sep(&parts[i - 1]) {
+                keep[i - 1] = false;
+            }
+        }
+    }
+    let rendered: String = parts
+        .iter()
+        .zip(&keep)
+        .filter(|(_, k)| **k)
+        .map(|(p, _)| p.0)
+        .collect();
+    let stem = rendered.trim();
+    let stem = if stem.is_empty() { title } else { stem };
     let n = stem.len();
     let stem =
         if n >= 4 && stem.is_char_boundary(n - 4) && stem[n - 4..].eq_ignore_ascii_case(".m4b") {
             &stem[..n - 4]
         } else {
-            &stem
+            stem
         };
     format!("{}.m4b", sanitize_stem(stem))
 }
@@ -124,6 +158,30 @@ mod tests {
         assert_eq!(render_file_name(T, "Автор", " "), "Автор.m4b");
         assert_eq!(render_file_name(T, "", ""), "audiobook.m4b");
         assert_eq!(render_file_name("{title}.M4B", "a", "b"), "b.m4b");
+    }
+
+    #[test]
+    fn keeps_value_edges_and_literal_placeholders() {
+        assert_eq!(render_file_name(T, "Mr.", "B"), "Mr. - B.m4b");
+        assert_eq!(
+            render_file_name("{title} ({author})", "A", "Mr. X."),
+            "Mr. X. (A).m4b"
+        );
+        assert_eq!(render_file_name(T, "", "-Title-"), "-Title-.m4b");
+        assert_eq!(render_file_name(T, "X {title}", "B"), "X {title} - B.m4b");
+    }
+
+    #[test]
+    fn custom_templates() {
+        assert_eq!(render_file_name("{title}", "A", "B"), "B.m4b");
+        assert_eq!(
+            render_file_name("{title} ({author})", "A", "B"),
+            "B (A).m4b"
+        );
+        assert_eq!(render_file_name("{author}/{title}", "A", "B"), "A_B.m4b");
+        assert_eq!(render_file_name("Моя книга", "A", "B"), "Моя книга.m4b");
+        assert_eq!(render_file_name("{title}", "A", ""), "audiobook.m4b");
+        assert_eq!(render_file_name("", "A", "B"), "B.m4b");
     }
 
     #[test]

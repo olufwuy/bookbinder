@@ -5,6 +5,7 @@ import { revealInFolder } from '../../lib/api';
 import { errorMessage } from '../../lib/errors';
 import { isMac } from '../../lib/platform';
 import { useBookStore } from '../../store/useBookStore';
+import SettingsButton from '../settings/SettingsButton';
 
 function DoneScreen() {
   const { t } = useTranslation();
@@ -34,7 +35,10 @@ function DoneScreen() {
   };
 
   return (
-    <main className="flex h-screen flex-col items-center justify-center gap-5 px-6 text-center">
+    <main className="relative flex h-screen flex-col items-center justify-center gap-5 px-6 text-center">
+      <div className="absolute right-4 top-4">
+        <SettingsButton />
+      </div>
       <h1 className="text-3xl font-semibold text-accent">{t('done.title')}</h1>
       <p className="max-w-xl break-all" title={outputPath ?? undefined}>
         {name}

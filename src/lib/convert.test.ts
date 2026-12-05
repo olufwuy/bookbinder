@@ -32,7 +32,7 @@ describe('buildConvertJob', () => {
       meta,
       { kind: 'none' },
       '/out/A - T.m4b',
-      'standard',
+      { bitrateKbps: 64, channels: 1 },
     );
     expect(job.chapters).toEqual([
       { path: '/b/2.mp3', title: 'Две & «ё»', durationMs: 2000 },
@@ -41,9 +41,17 @@ describe('buildConvertJob', () => {
     expect(job.outputPath).toBe('/out/A - T.m4b');
     expect(job.metadata).toEqual(meta);
     expect(job.allowOverwrite).toBe(false);
+    expect(job).toMatchObject({ bitrateKbps: 64, channels: 1 });
+    expect(job).not.toHaveProperty('preset');
     expect(
-      buildConvertJob([], meta, { kind: 'none' }, '/o.m4b', 'standard', true)
-        .allowOverwrite,
+      buildConvertJob(
+        [],
+        meta,
+        { kind: 'none' },
+        '/o.m4b',
+        { bitrateKbps: 64, channels: 1 },
+        true,
+      ).allowOverwrite,
     ).toBe(true);
   });
 });
