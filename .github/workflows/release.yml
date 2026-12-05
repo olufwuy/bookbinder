@@ -1,7 +1,7 @@
 name: Release
 on:
   push:
-    tags: ["v*"]
+    tags: ['v*']
   workflow_dispatch:
 permissions:
   contents: write
@@ -59,8 +59,8 @@ jobs:
           # WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
         with:
           tagName: ${{ github.ref_name }}
-          releaseName: "Bookbinder v__VERSION__"
-          releaseBody: "Draft release. See assets to download."
+          releaseName: 'Bookbinder v__VERSION__'
+          releaseBody: 'Draft release. See assets to download.'
           releaseDraft: true
           prerelease: false
           args: --target ${{ matrix.target }}
