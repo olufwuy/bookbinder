@@ -32,6 +32,9 @@ tauri-plugin-opener = "2.7.3"
 tempfile = "3.27.0"
 tauri-plugin-store = "2.5.1"
 tauri-plugin-window-state = "2.5.1"
+tauri-plugin-log = "2"
+log = "0.4.35"
+keepawake = "0.6.1"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

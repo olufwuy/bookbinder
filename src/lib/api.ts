@@ -122,6 +122,8 @@ export const cancelConvert = () => invoke<void>('cancel_convert');
 export const revealInFolder = (path: string) =>
   invoke<void>('reveal_in_folder', { path });
 
+export const openLogDir = () => invoke<void>('open_log_dir');
+
 export const onConvertProgress = (cb: (p: ConvertProgress) => void) =>
   listen<ConvertProgress>('convert://progress', (e) => cb(e.payload));
 export const onConvertDone = (cb: (outputPath: string) => void) =>

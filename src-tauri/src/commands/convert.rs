@@ -296,6 +296,11 @@ pub async fn convert(
         return Err(output_exists(&output));
     }
     let part = part_path(&output);
+    log::info!(
+        "convert start: {} chapters, output {}",
+        job.chapters.len(),
+        output.display()
+    );
     // Повторный запуск сразу после отмены: ждём, пока прошлая задача освободит слот.
     for _ in 0..60 {
         if !state.is_cancelled() {
@@ -329,7 +334,12 @@ pub async fn convert(
         }
         Err(e) => {
             // Отмена во время подготовки может сломать подготовку: это не ошибка пользователя.
-            if state.release() { Ok(()) } else { Err(e) }
+            if state.release() {
+                Ok(())
+            } else {
+                log::error!("convert failed: {}: {}", e.code, e.detail);
+                Err(e)
+            }
         }
     }
 }
@@ -373,9 +383,25 @@ async fn start(
             }
         }
     }
+    // Блокируем только простой системы (экран может гаснуть); живёт до конца монитора.
+    let awake = keepawake::Builder::default()
+        .idle(true)
+        .reason("Converting audiobook")
+        .app_name("Bookbinder")
+        .create()
+        .map_err(|e| log::warn!("keepawake unavailable: {e}"))
+        .ok();
     let (app, output, part) = (app.clone(), output.to_owned(), part.to_owned());
     let allow = job.allow_overwrite;
-    tauri::async_runtime::spawn(monitor(app, rx, prep.tmp, output, part, total_ms, allow));
+    tauri::async_runtime::spawn(monitor(
+        app,
+        rx,
+        (prep.tmp, awake),
+        output,
+        part,
+        total_ms,
+        allow,
+    ));
     Ok(true)
 }
 
@@ -389,7 +415,7 @@ fn emit_error(app: &AppHandle, e: AppError) {
 async fn monitor(
     app: AppHandle,
     mut rx: tauri::async_runtime::Receiver<CommandEvent>,
-    tmp: tempfile::TempDir, // удаляется при выходе из функции при любом исходе
+    hold: (tempfile::TempDir, Option<keepawake::KeepAwake>), // освобождаются при любом исходе
     output: PathBuf,
     part: PathBuf,
     total_ms: u64,
@@ -441,6 +467,7 @@ async fn monitor(
         None => true, // состояние сброшено при выходе из приложения
     };
     if cancelled {
+        log::info!("convert cancelled");
         let _ = std::fs::remove_file(&part);
     } else if exit_ok {
         emit_progress(total_ms.saturating_mul(1000));
@@ -458,19 +485,24 @@ async fn monitor(
         };
         match res {
             Ok(()) => {
+                log::info!("convert success: {}", output.display());
                 let _ = app.emit(
                     "convert://done",
                     serde_json::json!({ "outputPath": output.to_string_lossy() }),
                 );
             }
-            Err(e) => emit_error(&app, e),
+            Err(e) => {
+                log::error!("convert failed: {}: {}", e.code, e.detail);
+                emit_error(&app, e);
+            }
         }
     } else {
         let _ = std::fs::remove_file(&part);
         let tail = Vec::from(stderr).join("\n");
+        log::error!("convert failed: convert_failed: {tail}");
         emit_error(&app, AppError::new("convert_failed", tail));
     }
-    drop(tmp);
+    drop(hold);
 }
 
 #[tauri::command]
@@ -482,6 +514,17 @@ pub fn cancel_convert(state: State<'_, ConvertState>) {
 pub fn reveal_in_folder(path: String) -> Result<(), AppError> {
     tauri_plugin_opener::reveal_item_in_dir(PathBuf::from(path))
         .map_err(|e| AppError::new("reveal_failed", e.to_string()))
+}
+
+#[tauri::command]
+pub fn open_log_dir(app: AppHandle) -> Result<(), AppError> {
+    let reveal = |e: String| AppError::new("reveal_failed", e);
+    let dir = app
+        .path()
+        .app_log_dir()
+        .map_err(|e| reveal(e.to_string()))?;
+    std::fs::create_dir_all(&dir).map_err(|e| reveal(format!("{}: {e}", dir.display())))?;
+    tauri_plugin_opener::open_path(dir, None::<&str>).map_err(|e| reveal(e.to_string()))
 }
 
 #[cfg(test)]

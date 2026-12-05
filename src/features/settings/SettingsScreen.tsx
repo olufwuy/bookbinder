@@ -3,6 +3,8 @@ import { open } from '@tauri-apps/plugin-dialog';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import Modal from '../../components/Modal';
+import { openLogDir } from '../../lib/api';
+import { errorMessage } from '../../lib/errors';
 import { SETTING_OPTIONS, type Settings } from '../../lib/settings';
 import { useBookStore } from '../../store/useBookStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
@@ -110,6 +112,7 @@ function SettingsScreen() {
   const close = useBookStore((s) => s.closeSettings);
   const [confirmReset, setConfirmReset] = useState(false);
   const [version, setVersion] = useState('');
+  const [logError, setLogError] = useState<string | null>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     backRef.current?.focus();
@@ -331,6 +334,26 @@ function SettingsScreen() {
             <p className="text-sm">{t('settings.about.ffmpeg')}</p>
             <p className="text-sm">{t('settings.about.license')}</p>
             {/* phase 11: link to GitHub */}
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() =>
+                void openLogDir().then(
+                  () => setLogError(null),
+                  (e: unknown) => setLogError(errorMessage(e, t).message),
+                )
+              }
+            >
+              {t('common.openLogs')}
+            </button>
+            {logError && (
+              <p
+                role="alert"
+                className="text-sm text-red-700 dark:text-red-300"
+              >
+                {logError}
+              </p>
+            )}
           </Section>
         </div>
       </div>

@@ -175,6 +175,8 @@ pub fn probe_args(path: &Path) -> Vec<OsString> {
 }
 
 fn probe_failed(detail: impl Into<String>) -> AppError {
+    let detail = detail.into();
+    log::warn!("probe failed: {detail}");
     AppError::new("probe_failed", detail)
 }
 

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { openLogDir } from '../../lib/api';
 import { errorMessage } from '../../lib/errors';
 import { useBookStore } from '../../store/useBookStore';
 import SettingsButton from '../settings/SettingsButton';
@@ -10,6 +11,7 @@ function ConvertErrorScreen() {
   const back = useBookStore((s) => s.backToEditor);
   const reset = useBookStore((s) => s.reset);
   const [copied, setCopied] = useState(false);
+  const [logError, setLogError] = useState<string | null>(null);
   const { message, detail } = errorMessage(error, t);
 
   const copy = async () => {
@@ -18,6 +20,15 @@ function ConvertErrorScreen() {
       setCopied(true);
     } catch {
       setCopied(false);
+    }
+  };
+
+  const openLogs = async () => {
+    try {
+      await openLogDir();
+      setLogError(null);
+    } catch (e) {
+      setLogError(errorMessage(e, t).message);
     }
   };
 
@@ -38,6 +49,18 @@ function ConvertErrorScreen() {
         >
           {copied ? t('convert.copied') : t('convert.copyDetails')}
         </button>
+      )}
+      <button
+        type="button"
+        className="btn-secondary"
+        onClick={() => void openLogs()}
+      >
+        {t('common.openLogs')}
+      </button>
+      {logError && (
+        <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+          {logError}
+        </p>
       )}
       <div className="flex gap-3">
         <button

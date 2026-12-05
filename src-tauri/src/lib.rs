@@ -8,7 +8,23 @@ use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let level = if cfg!(debug_assertions) {
+        log::LevelFilter::Debug
+    } else {
+        log::LevelFilter::Info
+    };
     tauri::Builder::default()
+        .plugin(
+            tauri_plugin_log::Builder::new()
+                .level(level)
+                .targets([
+                    tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::Stdout),
+                    tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::LogDir {
+                        file_name: None,
+                    }),
+                ])
+                .build(),
+        )
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -32,7 +48,8 @@ pub fn run() {
             commands::convert::check_output,
             commands::convert::convert,
             commands::convert::cancel_convert,
-            commands::convert::reveal_in_folder
+            commands::convert::reveal_in_folder,
+            commands::convert::open_log_dir
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

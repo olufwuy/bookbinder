@@ -29,7 +29,8 @@
   "common": {
     "yes": "Da",
     "no": "Ne",
-    "cancel": "Prekliči"
+    "cancel": "Prekliči",
+    "openLogs": "Odpri mapo z dnevniki"
   },
   "start": {
     "title": "Povlecite mapo z mp3 datotekami sem",

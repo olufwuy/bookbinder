@@ -29,7 +29,8 @@
   "common": {
     "yes": "Yes",
     "no": "No",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "openLogs": "Open logs folder"
   },
   "start": {
     "title": "Drop a folder with mp3 files here",

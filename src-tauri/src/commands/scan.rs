@@ -202,17 +202,26 @@ pub fn scan_paths(paths: &[PathBuf]) -> ScanResult {
 #[tauri::command]
 pub async fn scan_files(paths: Vec<String>) -> Result<ScanResult, AppError> {
     let paths: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
-    tauri::async_runtime::spawn_blocking(move || scan_paths(&paths))
+    log::info!("scan_files start: {} paths", paths.len());
+    let r = tauri::async_runtime::spawn_blocking(move || scan_paths(&paths))
         .await
-        .map_err(|e| AppError::new("folder_read_failed", e.to_string()))
+        .map_err(|e| AppError::new("folder_read_failed", e.to_string()))?;
+    log::info!("scan_files done: {} audio files", r.audio.len());
+    Ok(r)
 }
 
 #[tauri::command]
 pub async fn scan_folder(path: String, include_subfolders: bool) -> Result<ScanResult, AppError> {
     let p = PathBuf::from(path);
-    tauri::async_runtime::spawn_blocking(move || scan_dir(&p, include_subfolders))
+    log::info!("scan_folder start: {}", p.display());
+    let r = tauri::async_runtime::spawn_blocking(move || scan_dir(&p, include_subfolders))
         .await
-        .map_err(|e| AppError::new("folder_read_failed", e.to_string()))?
+        .map_err(|e| AppError::new("folder_read_failed", e.to_string()))?;
+    match &r {
+        Ok(s) => log::info!("scan_folder done: {} audio files", s.audio.len()),
+        Err(e) => log::error!("scan_folder failed: {}: {}", e.code, e.detail),
+    }
+    r
 }
 
 #[cfg(test)]
