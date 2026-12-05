@@ -26,15 +26,39 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
-    "macOS": { "minimumSystemVersion": "12.0" },
-    "externalBin": ["binaries/ffmpeg", "binaries/ffprobe"],
+    "targets": [
+      "dmg",
+      "app",
+      "nsis"
+    ],
+    "macOS": {
+      "minimumSystemVersion": "12.0"
+    },
+    "externalBin": [
+      "binaries/ffmpeg",
+      "binaries/ffprobe"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "publisher": "Bookbinder",
+    "copyright": "Copyright (c) 2026 Bookbinder",
+    "category": "Utility",
+    "shortDescription": "Turn a folder of mp3 files into one m4b audiobook",
+    "longDescription": "Bookbinder combines a folder of mp3 files into a single m4b audiobook with chapters, cover art and metadata.",
+    "windows": {
+      "nsis": {
+        "displayLanguageSelector": true,
+        "languages": [
+          "English",
+          "Russian",
+          "Slovenian"
+        ]
+      }
+    }
   }
 }

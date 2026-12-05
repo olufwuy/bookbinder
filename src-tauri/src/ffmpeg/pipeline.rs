@@ -239,6 +239,8 @@ mod tests {
                 p.file_name()
                     .and_then(|n| n.to_str())
                     .is_some_and(|n| n.starts_with(&format!("{name}-")))
+                    // CI кладёт пустые заглушки: это не настоящий ffmpeg, тест пропускается.
+                    && std::fs::metadata(p).is_ok_and(|m| m.len() > 0)
             })
     }
 
