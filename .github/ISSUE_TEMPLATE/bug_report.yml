@@ -1,0 +1,74 @@
+name: Bug report
+description: Something does not work as expected
+title: '[Bug]: '
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a problem. Please fill in the fields below.
+        Do not attach your private mp3 files or books. A log file is enough.
+  - type: input
+    id: app-version
+    attributes:
+      label: App version
+      description: Shown in Settings → About (for example 0.1.0).
+      placeholder: '0.1.0'
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS
+        - Windows
+    validations:
+      required: true
+  - type: input
+    id: os-version
+    attributes:
+      label: OS version
+      description: 'For example: macOS 15.2 (Apple M2) or Windows 11 23H2.'
+      placeholder: 'macOS 15.2'
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Tell us what went wrong. Include the message you saw, if any.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Drag a folder with mp3 files onto the window
+        2. Click "Create book"
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log excerpt
+      description: >
+        Open Settings (gear icon) → About → "Open logs folder". Open the newest
+        log file in a text editor and paste the lines around the error here.
+        On the error screen you can also use "Copy details".
+      render: text
+  - type: checkboxes
+    id: logs-checked
+    attributes:
+      label: Logs
+      options:
+        - label: I attached or checked the logs and removed anything private from them.
+          required: true
